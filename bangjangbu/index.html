@@ -1,0 +1,1223 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3755f0">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="방장부">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>html,body{margin:0}body{font-size:14px}[hidden]{display:none!important}:root{padding-top:env(safe-area-inset-top,0px)}</style>
+<title>방장부</title>
+<style>
+/* 레이아웃: 한 손 조작 휴대폰 앱 — 위 한 문장 요약, 가운데 카드, 아래 고정 탭 5개 */
+:root{
+  --bg:#f2f4f6; --card:#ffffff; --ink:#191f28; --sub:#6b7684; --faint:#b0b8c1; --line:#eef0f2; --chip:#f2f4f6;
+  --accent:#3755f0; --accent-ink:#ffffff; --accent-soft:#ebf0ff;
+  --good:#12a150; --good-soft:#e7f6ee; --warn:#d9531c; --warn-soft:#fff1eb; --bad:#d23b30; --bad-soft:#fdeceb;
+  --p-33m2:#3159c4; --p-zigbang:#e0762b; --p-liveanywhere:#10a090; --p-jaritalk:#8f6fd6; --p-direct:#5f6b7a; --empty:#e5e8eb;
+  --font:"Pretendard Variable","Pretendard",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101114; --card:#1b1d22; --ink:#f2f3f5; --sub:#9aa1ab; --faint:#5c636d; --line:#2a2d33; --chip:#25282e;
+  --accent:#7b93ff; --accent-ink:#0d1020; --accent-soft:#232a45;
+  --good:#4fd18b; --good-soft:#17301f; --warn:#ff9a6b; --warn-soft:#3a2318; --bad:#ff8a80; --bad-soft:#3a1d1b;
+  --p-33m2:#7f9cf0; --p-zigbang:#f2a061; --p-liveanywhere:#4fcab4; --p-jaritalk:#b59cf0; --p-direct:#9aa6b6; --empty:#30343b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101114; --card:#1b1d22; --ink:#f2f3f5; --sub:#9aa1ab; --faint:#5c636d; --line:#2a2d33; --chip:#25282e;
+  --accent:#7b93ff; --accent-ink:#0d1020; --accent-soft:#232a45;
+  --good:#4fd18b; --good-soft:#17301f; --warn:#ff9a6b; --warn-soft:#3a2318; --bad:#ff8a80; --bad-soft:#3a1d1b;
+  --p-33m2:#7f9cf0; --p-zigbang:#f2a061; --p-liveanywhere:#4fcab4; --p-jaritalk:#b59cf0; --p-direct:#9aa6b6; --empty:#30343b; color-scheme:dark}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);letter-spacing:-0.02em;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:560px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 120px;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.date{font-size:15px;color:var(--sub);font-weight:600}
+.icon-btn{border:0;background:var(--card);border-radius:12px;width:44px;height:44px;display:grid;place-items:center;color:var(--sub)}
+.icon-btn svg{width:22px;height:22px}
+h1{margin:0 0 6px;font-size:27px;line-height:1.35;font-weight:800;text-wrap:balance}
+h1 em{font-style:normal;color:var(--accent)}
+h2{margin:0;font-size:17px;font-weight:800}
+.card{background:var(--card);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card.tight{padding:6px 20px;gap:0}
+.row{display:flex;align-items:center;gap:14px;min-width:0}
+.list-item{display:flex;align-items:center;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);min-width:0;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.list-item:last-child{border-bottom:0}
+.badge{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--accent-soft);color:var(--accent)}
+.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.badge.good{background:var(--good-soft);color:var(--good)}
+.badge.big{width:48px;height:48px;border-radius:16px;font-size:16px}
+.grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.t{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t.b{font-weight:800;font-size:17px}
+.s{font-size:13px;color:var(--sub)}
+.chev{color:var(--faint);font-size:20px}
+.btn{border:0;border-radius:14px;padding:14px 16px;font-size:16px;font-weight:600;background:var(--accent);color:var(--accent-ink);text-align:center;text-decoration:none;display:block;width:100%}
+.btn.sec{background:var(--chip);color:var(--ink)}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn:disabled{opacity:.5}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pill{font-size:12px;font-weight:800;padding:4px 9px;border-radius:9px;white-space:nowrap}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.acc{background:var(--accent-soft);color:var(--accent)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:0;border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600;background:var(--chip);color:var(--ink)}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.empty{text-align:center;color:var(--sub);padding:18px 0;font-size:14px}
+.occ{display:flex;gap:4px}
+.occ span{width:14px;height:32px;border-radius:5px;background:var(--empty)}
+.occ span.on{background:var(--accent)}
+
+/* 탭 */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.tabs .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(var(--n,5),1fr);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav.tabs button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0 12px;font-size:11px;font-weight:600;color:var(--faint)}
+nav.tabs button svg{width:24px;height:24px}
+nav.tabs button[aria-current="page"]{color:var(--ink)}
+
+/* 달력 */
+.weekbar{display:flex;justify-content:space-between;align-items:center}
+.wk{display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr));gap:4px;text-align:center;align-items:center;justify-items:center}
+.day{border:0;background:none;display:flex;flex-direction:column;gap:4px;padding:9px 0;width:100%;border-radius:16px;font-size:12px;color:var(--sub)}
+.day b{font-size:17px;color:var(--ink)}
+.day.we b{color:var(--bad)}
+.day[aria-pressed="true"]{background:var(--ink);color:var(--card)}
+.day[aria-pressed="true"] b{color:var(--card)}
+.day.today:not([aria-pressed="true"]) b{color:var(--accent)}
+.dots{background:var(--chip);border-radius:22px;padding:14px 8px;display:flex;flex-direction:column;gap:10px}
+.rn{font-size:12px;font-weight:800;justify-self:start;padding-left:4px}
+.dot{width:22px;height:22px;border-radius:50%;background:var(--empty);border:0;padding:0}
+.dot[data-bid]{touch-action:pan-y;cursor:grab;transition:transform .05s}
+.dot.last{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--faint)}
+.search input{width:100%;border:0;background:var(--card);border-radius:14px;padding:13px 14px}
+.free{font-size:13px;font-weight:800}
+.free.many{color:var(--accent)}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;font-weight:600;padding:2px 4px 0}
+.ev{display:flex;gap:12px;align-items:center;padding:10px 0;border:0;background:none;width:100%;text-align:left}
+.ev .tm{font-size:13px;font-weight:800;width:48px;flex:none}
+
+/* 견적 */
+.dates{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.dates label{font-size:12px;color:var(--sub);font-weight:600;display:flex;flex-direction:column;gap:4px}
+.dates input{border:0;background:var(--chip);border-radius:12px;padding:10px;width:100%;min-width:0;font-weight:800}
+.nights{font-size:13px;font-weight:800;background:var(--ink);color:var(--card);padding:6px 10px;border-radius:99px;margin-bottom:6px}
+.rail{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin-inline:-2px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.rcard{flex:none;width:min(300px,82%);scroll-snap-align:start;border-radius:30px;padding:22px;display:flex;flex-direction:column;gap:14px;background:var(--rc-bg,var(--accent-soft))}
+.rcard.busy{background:var(--chip);opacity:.75}
+.rcard .rname{font-size:52px;font-weight:800;line-height:1;color:var(--rc-ink,var(--accent))}
+.rcard .lines{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--sub)}
+.rcard .lines span{display:flex;justify-content:space-between;gap:8px}
+.rcard .tot{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid color-mix(in srgb,var(--ink) 12%,transparent);padding-top:12px}
+.rcard .tot b{font-size:26px;font-weight:800}
+.pager{display:flex;justify-content:center;gap:6px}
+.pager button{width:8px;height:8px;border-radius:4px;border:0;padding:0;background:var(--faint)}
+.pager button[aria-current="true"]{width:22px;background:var(--ink)}
+.opt{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opt input[type=number]{width:72px;border:0;background:var(--chip);border-radius:12px;padding:8px 10px;text-align:right}
+
+/* 청소 */
+.ring{display:flex;align-items:center;gap:20px}
+.ring svg{flex:none}
+.step{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:18px;padding:16px;border:0;width:100%;text-align:left}
+.step .ck{width:28px;height:28px;border-radius:50%;border:2px solid var(--faint);flex:none;display:grid;place-items:center}
+.step[aria-pressed="true"] .ck{background:var(--accent);border-color:var(--accent)}
+.step[aria-pressed="true"] .t{color:var(--faint);text-decoration:line-through}
+.step.now{outline:2px solid var(--accent)}
+
+/* 정산 */
+.big{font-size:46px;font-weight:800;line-height:1.05;letter-spacing:-0.03em}
+.big small{font-size:24px}
+.delta{font-size:15px;font-weight:600}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.trio span{display:flex;flex-direction:column;gap:2px}
+.trio b{font-size:17px;font-weight:800}
+.chart svg{display:block;width:100%;height:auto}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+.monthbar{display:flex;align-items:center;gap:6px}
+.monthbar button{border:0;background:var(--card);border-radius:10px;width:36px;height:36px;font-size:18px;color:var(--sub)}
+
+/* 시트 */
+.sheet-bg{position:fixed;inset:0;z-index:40;background:rgb(0 0 0 / .4);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);width:100%;max-width:560px;max-height:90vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:18px max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:14px}
+.sheet .grab{align-self:center;width:40px;height:5px;border-radius:3px;background:var(--line)}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field label{font-size:13px;color:var(--sub);font-weight:600}
+.field input,.field select,.field textarea{border:0;background:var(--chip);border-radius:12px;padding:12px;width:100%;min-width:0}
+.field textarea{min-height:120px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.hint{font-size:13px;color:var(--sub)}
+.hint.bad{color:var(--bad)}
+.sec-h{font-size:15px;font-weight:800;margin-top:6px}
+details.box{background:var(--chip);border-radius:16px;padding:12px 14px}
+details.box summary{font-weight:700;cursor:pointer}
+details.box[open] summary{margin-bottom:10px}
+details.box .field input,details.box .field select{background:var(--card)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--card);padding:10px 18px;border-radius:99px;font-size:14px;z-index:60}
+.notice{background:var(--warn-soft);color:var(--ink);border-radius:16px;padding:12px 14px;font-size:14px}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+.mg{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.mg-row{display:flex;align-items:center;min-height:40px}
+.mg-rn{position:sticky;left:0;z-index:2;flex:0 0 44px;background:var(--card);font-size:13px;font-weight:700;color:var(--sub);padding-right:6px}
+.mg-track{position:relative;height:34px;flex:0 0 auto}
+.mg-head .mg-track{height:auto}
+.mg-d{width:34px;flex:0 0 34px;text-align:center;display:flex;flex-direction:column;font-size:10px;color:var(--sub);line-height:1.2}
+.mg-d b{font-size:13px;color:var(--ink)}
+.mg-d.we b{color:var(--bad,#e5484d)}
+.mg-d.today b{background:var(--accent);color:var(--accent-ink);border-radius:8px;margin:0 4px}
+.mg-c{position:absolute;top:0;bottom:0;border-left:1px solid var(--line)}
+.mg-c.we{background:color-mix(in srgb,var(--line) 35%,transparent)}
+.mg-c.today{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.mg-bar{position:absolute;top:5px;height:24px;border:0;border-radius:8px;color:#fff;font-size:11px;font-weight:700;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-family:inherit}
+</style>
+</head><body>
+
+<div id="app"><div class="wrap"><div class="top"><span class="date">방장부</span></div><h1>예약 장부를<br>불러오고 있어요</h1><div class="card"><div class="empty">잠시만 기다려 주세요</div></div></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* 방장부 ↔ Supabase 연결
+   화면 코드는 그대로 두고, S.db.collection(...) 모양의 저장소를 Supabase 표에 맞춰 흉내낸다. */
+(function () {
+  const URL_ = 'https://vhwvxjrqmfkctmijjqec.supabase.co';
+  const KEY = 'sb_publishable_PMHu_ISFPdbZtxVisiBMPA_Qt05NMFq'; // 공개용 키 (권한은 로그인 + RLS로 막음)
+  const sb = window.supabase.createClient(URL_, KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+
+  // 화면 필드 ↔ 표 컬럼
+  const MAP = {
+    rooms: { table: 'rooms', cols: { name: 'name', order: 'sort', rent: 'rent', mgmt: 'mgmt', cleaning: 'cleaning', deposit: 'deposit', extra: 'extra', rates: 'rates', address: 'address', doorCode: 'door_code', wifi: 'wifi', wifiPw: 'wifi_pw', links: 'links' }, ints: ['sort', 'rent', 'mgmt', 'cleaning', 'deposit', 'extra'] },
+    bookings: { table: 'bookings', cols: { roomId: 'room_id', platform: 'platform', checkin: 'check_in', checkout: 'check_out', guest: 'guest', phone: 'phone', amount: 'amount', memo: 'memo', msgs: 'msgs', source: 'source' }, active: true },
+    notes: { table: 'notes', cols: { title: 'title', body: 'body', roomId: 'room_id', stage: 'stage', order: 'sort' } },
+    cleanings: { table: 'cleanings', cols: { roomId: 'room_id', roomName: 'room_name', date: 'date', nextCheckin: 'next_checkin', steps: 'steps', done: 'done', memo: 'memo', assignee: 'assignee', doneBy: 'done_by' } },
+  };
+  const WHOLE = { settings: 'settings' };            // {id, data}
+  const DOCS = ['months', 'trash', 'logs'];          // docs 표 {collection, id, data}
+
+  const cache = {};
+  const fromRow = (name, row) => {
+    if (WHOLE[name]) return { id: row.id, ...(row.data || {}) };
+    if (DOCS.includes(name)) return { id: row.id, ...(row.data || {}) };
+    const m = MAP[name], o = { ...(row.more || {}) };
+    for (const [k, c] of Object.entries(m.cols)) if (row[c] !== undefined) o[k] = row[c];
+    if (name === 'notes' && !o.roomId) o.roomId = 'common';
+    if (name === 'cleanings' && o.nextCheckin == null) o.nextCheckin = null;
+    return { id: row.id, ...o };
+  };
+  const toRow = (name, id, obj) => {
+    if (WHOLE[name]) { const d = { ...obj }; delete d.id; return { id, data: d }; }
+    if (DOCS.includes(name)) { const d = { ...obj }; delete d.id; return { collection: name, id, data: d }; }
+    const m = MAP[name], row = { id }, more = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (k === 'id') continue;
+      if (m.cols[k]) row[m.cols[k]] = v; else more[k] = v;
+    }
+    for (const c of m.ints || []) if (c in row) row[c] = Math.round(Number(row[c]) || 0);
+    if (name === 'notes' && (row.room_id === 'common' || row.room_id === '')) row.room_id = null;
+    if (name === 'bookings') { if (row.amount === '' || row.amount === undefined) row.amount = null; row.status = 'active'; }
+    if (name === 'cleanings' && !row.next_checkin) row.next_checkin = null;
+    row.more = more;
+    return row;
+  };
+  const tableOf = name => WHOLE[name] || (DOCS.includes(name) ? 'docs' : MAP[name].table);
+
+  async function load(name) {
+    let q = sb.from(tableOf(name)).select('*');
+    if (DOCS.includes(name)) q = q.eq('collection', name);
+    if (MAP[name]?.active) q = q.eq('status', 'active');
+    const { data, error } = await q;
+    if (error) throw error;
+    cache[name] = (data || []).map(r => fromRow(name, r));
+    return cache[name];
+  }
+  const snap = name => ({ docs: (cache[name] || []).map(o => ({ id: o.id, data: () => { const x = { ...o }; delete x.id; return x; } })) });
+
+  async function write(name, id, obj) {
+    const row = toRow(name, id, obj);
+    const { error } = await sb.from(tableOf(name)).upsert(row);
+    if (error) throw new Error(error.message);
+  }
+  const listeners = {};
+  function emit(name) { (listeners[name] || []).forEach(fn => fn(snap(name))); }
+  async function refresh(name) { try { await load(name); emit(name); } catch (e) { console.error(e); } }
+
+  const collection = name => ({
+    onSnapshot(fn, onErr) {
+      (listeners[name] ||= []).push(fn);
+      load(name).then(() => fn(snap(name))).catch(e => onErr && onErr(e));
+      return () => {};
+    },
+    doc: id => ({
+      async get() { const o = (cache[name] || []).find(x => x.id === id); if (o) return { exists: true, data: () => { const x = { ...o }; delete x.id; return x; } };
+        await load(name).catch(() => {}); const p = (cache[name] || []).find(x => x.id === id); return { exists: !!p, data: () => { const x = { ...(p || {}) }; delete x.id; return x; } }; },
+      async set(obj) { await write(name, id, obj); await refresh(name); },
+      async update(patch) { const cur = (cache[name] || []).find(x => x.id === id) || {}; const merged = { ...cur, ...patch }; delete merged.id; await write(name, id, merged); await refresh(name); },
+      async delete() {
+        let q = sb.from(tableOf(name)).delete().eq('id', id);
+        if (DOCS.includes(name)) q = q.eq('collection', name);
+        const { error } = await q; if (error) throw new Error(error.message); await refresh(name);
+      },
+    }),
+    async add(obj) { const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); await write(name, id, obj); await refresh(name); return { id }; },
+  });
+
+  // 다른 사람(아내분·텔레그램 비서곰)이 바꾼 것도 바로 반영
+  let timers = {};
+  function live() {
+    const ch = sb.channel('bangjangbu');
+    const hook = (table, names) => ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+      for (const n of names) { clearTimeout(timers[n]); timers[n] = setTimeout(() => refresh(n), 300); }
+    });
+    hook('rooms', ['rooms']); hook('bookings', ['bookings']); hook('notes', ['notes']); hook('cleanings', ['cleanings']);
+    hook('settings', ['settings']); hook('docs', DOCS);
+    ch.subscribe();
+    // 탭을 다시 열었을 때도 새로 읽기
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) ['rooms', 'bookings', 'notes', 'cleanings', 'settings', ...DOCS].forEach(refresh); });
+  }
+
+  window.SB = {
+    sb,
+    db: { collection },
+    live,
+    async session() { const { data } = await sb.auth.getSession(); return data.session; },
+    async isMember() { const { data } = await sb.from('members').select('email').limit(1); return !!(data && data.length); },
+    async sendLink(email) {
+      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
+      if (error) throw new Error(error.message);
+    },
+    async signInShared(password) { const { error } = await sb.auth.signInWithPassword({ email: 'home@bangjangbu.app', password }); if (error) throw new Error(error.message); },
+    async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' }); if (error) throw new Error(error.message); },
+    async signOut() { await sb.auth.signOut(); location.reload(); },
+  };
+})();
+
+</script>
+<script id="logic">
+/* ───── 계산 규칙 (예약장부와 같음: 1주 = 6박, 할인은 임대료에만, 100원 미만 버림) ───── */
+const L = (() => {
+  const toT = s => { const [y,m,d] = s.split('-').map(Number); return Date.UTC(y, m-1, d); };
+  const fromT = t => new Date(t).toISOString().slice(0,10);
+  const add = (s, n) => fromT(toT(s) + n*864e5);
+  const diff = (a, b) => Math.round((toT(b) - toT(a)) / 864e5);
+  const dow = s => new Date(toT(s)).getUTCDay();
+  const floor100 = x => Math.floor(Math.round(x)/100)*100;
+  const monthRange = ym => { const [y,m] = ym.split('-').map(Number); return [`${ym}-01`, fromT(Date.UTC(y, m, 1))]; };
+  const shiftMonth = (ym, n) => { const [y,m] = ym.split('-').map(Number); return fromT(Date.UTC(y, m-1+n, 1)).slice(0,7); };
+  const overlap = (a1, a2, b1, b2) => Math.max(0, diff(a1 > b1 ? a1 : b1, a2 < b2 ? a2 : b2));
+
+  function rate(room, platform){
+    const o = (room.rates && room.rates[platform]) || {};
+    const pick = (k) => (o[k] !== undefined && o[k] !== null && o[k] !== '') ? Number(o[k]) : Number(room[k]) || 0;
+    return { rent: pick('rent'), mgmt: pick('mgmt'), cleaning: pick('cleaning'), deposit: pick('deposit'), extra: pick('extra'), minRent: pick('minRent') };
+  }
+  /* 공휴일 (한국천문연구원 월력 기준, 대체공휴일 포함) */
+  const HOLIDAYS = new Set(['2026-12-25','2027-01-01','2027-02-06','2027-02-07','2027-02-08','2027-02-09','2027-03-01','2027-05-01','2027-05-03','2027-05-05','2027-05-13','2027-06-06','2027-07-17','2027-07-19','2027-08-15','2027-08-16','2027-09-14','2027-09-15','2027-09-16','2027-10-03','2027-10-04','2027-10-09','2027-10-11','2027-12-25','2027-12-27']);
+  /* 밤마다 임대료 배율: 주말(금·토 밤) · 공휴일 전날 밤 · 기간 요금 · 방이 거의 찬 날 */
+  function nightFactors(ci, n, o){
+    const wk = Number(o.weekendPct) || 0, hol = Number(o.holidayPct) || 0, busy = Number(o.busyPct) || 0;
+    const seasons = Array.isArray(o.seasons) ? o.seasons : [];
+    const busyAt = Number(o.busyAt) || 0, occFn = typeof o.occFn === 'function' ? o.occFn : null;
+    if (!ci || (!wk && !hol && !seasons.length && !(busy && busyAt && occFn))) return null;
+    return Array.from({ length: n }, (_, i) => {
+      const d = add(ci, i), w = dow(d), next = add(d, 1);
+      let p = 0;
+      const isHol = HOLIDAYS.has(next) && !(w === 5 || w === 6);
+      if (w === 5 || w === 6) p += wk;
+      if (isHol) p += hol;
+      for (const s of seasons) if (s.from && s.to && d >= s.from && d <= s.to) p += Number(s.pct) || 0;
+      if (busy && busyAt && occFn && occFn(d) >= busyAt) p += busy;
+      return Math.max(0, 1 + p/100);
+    });
+  }
+  function quote(room, n, o = {}){
+    const r = rate(room, o.platform), mode = o.mode || 'day', pct = Math.min(100, Math.max(0, Number(o.pct) || 0));
+    const weeks = Math.ceil(n/6);
+    const part = w => mode === 'week' ? w*weeks : floor100(w/6*n);
+    const f = nightFactors(o.ci, n, o);
+    const fSum = f ? f.reduce((s, x) => s + x, 0) : n;
+    const rentBase = part(r.rent);
+    const rentAmt = !f ? rentBase : mode === 'week' ? floor100(r.rent*weeks*fSum/n) : floor100(r.rent/6*fSum);
+    const adjAmt = rentAmt - rentBase;
+    const mgmtAmt = part(r.mgmt), stay = rentAmt + mgmtAmt;
+    const floorAmt = r.minRent ? part(r.minRent) : 0;   // 최저가 보호: 할인해도 이 아래로는 안 내려감
+    const rentDisc0 = pct ? floor100(rentAmt*(100-pct)/100) : rentAmt;
+    const rentDisc = Math.max(rentDisc0, Math.min(rentAmt, floorAmt));
+    const stayDisc = rentDisc + mgmtAmt;
+    const persons = Math.max(0, Number(o.extra) || 0);
+    const extraAmt = persons ? part(r.extra)*persons : 0;
+    const clean = o.clean ? r.cleaning : 0;
+    const net = stayDisc + clean + extraAmt;
+    return { ...r, n, weeks, mode, pct, floored: rentDisc > rentDisc0, rentBase, adjAmt, rentAmt, mgmtAmt, stay, rentDisc, stayDisc, persons, extraAmt, clean, net, total: net + r.deposit };
+  }
+  const periodLabel = (n, mode) => { if (mode === 'week') return `${Math.ceil(n/6)}주`; const w = Math.floor(n/6), d = n%6; return [w?`${w}주`:'', d?`${d}박`:''].filter(Boolean).join(' ') || '0박'; };
+
+  /* 한 달 정산: 예약 금액은 그 달에 묵은 날 수만큼 나눠 넣는다 */
+  function month(ym, { bookings, fees, fixed, items, rooms = 0 }){
+    const [m1, m2] = monthRange(ym);
+    let gross = 0, fee = 0, nights = 0; const byPlat = {}, missing = [];
+    for (const b of bookings){
+      const k = overlap(b.checkin, b.checkout, m1, m2); if (!k) continue;
+      nights += k;
+      if (b.amount === null || b.amount === undefined || b.amount === '') { missing.push(b); continue; }
+      const share = Number(b.amount) * k / diff(b.checkin, b.checkout);
+      const f = share * (Number(fees[b.platform]) || 0) / 100;
+      gross += share; fee += f; byPlat[b.platform] = (byPlat[b.platform] || 0) + share;
+    }
+    const fixedSum = fixed.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const varSum = items.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const out = fee + fixedSum + varSum;
+    const occ = rooms ? nights / (rooms * diff(m1, m2)) : 0;
+    return { gross, fee, fixedSum, varSum, out, profit: gross - out, nights, occ, byPlat, missing };
+  }
+  /* 안내문자 빈칸 채우기: {손님} {방} {입실} {퇴실} {박수} {금액} {주소} {비번} {와이파이} {와이파이비번} */
+  const VARS = ['손님','방','입실','퇴실','박수','금액','주소','비번','와이파이','와이파이비번'];
+  function fill(body, v){ return String(body).replace(/\{([^{}]+)\}/g, (m, k) => VARS.includes(k) && v[k] !== undefined && v[k] !== null && v[k] !== '' ? v[k] : m); }
+  /* 앞으로 14일 밤별 가동률 */
+  function outlook(start, days, rooms, bookings){
+    return Array.from({ length: days }, (_, i) => { const d = add(start, i);
+      const occ = bookings.filter(b => b.checkin <= d && b.checkout > d).length;
+      return { d, occ, rate: rooms ? occ / rooms : 0 }; });
+  }
+  return { toT, fromT, add, diff, dow, floor100, monthRange, shiftMonth, overlap, rate, quote, periodLabel, month, fill, nightFactors, outlook, HOLIDAYS, VARS };
+})();
+if (typeof module !== 'undefined') module.exports = L;
+</script>
+
+<script>
+const PLATS = [
+  { id:'33m2', name:'삼삼엠투' }, { id:'zigbang', name:'직방' }, { id:'liveanywhere', name:'리브애니웨어' },
+  { id:'jaritalk', name:'자리톡' }, { id:'direct', name:'직거래' },
+];
+const platName = id => (PLATS.find(p => p.id === id) || {}).name || '기타';
+const pc = id => PLATS.some(p => p.id === id) ? `var(--p-${id})` : 'var(--p-direct)';
+const ROOM_TONES = [['--accent-soft','--accent'],['--good-soft','--good'],['--warn-soft','--warn'],['--chip','--ink']];
+const STEPS = ['퇴실 확인 · 사진 찍기','침구 교체','욕실 · 바닥 청소','비품 채우기'];
+const STAGES = [['confirm','예약 확정 인사'],['before','입실 전날 안내'],['day','입실 당일 (비번)'],['out','퇴실 전날 안내'],['review','퇴실 후 후기 요청'],['', '기타']];
+const stageName = k => (STAGES.find(x => x[0] === (k || '')) || [, '기타'])[1];
+/* 예약마다 오늘 보내야 할 안내 시점 */
+function dueStages(b, t){
+  const sent = b.msgs || {}, out = [];
+  const created = b.createdAt ? new Date(b.createdAt) : null;
+  const createdDay = created ? `${created.getFullYear()}-${String(created.getMonth()+1).padStart(2,'0')}-${String(created.getDate()).padStart(2,'0')}` : null;
+  if (createdDay && createdDay >= L.add(t, -2) && b.checkin > t) out.push('confirm');
+  if (b.checkin === L.add(t, 1)) out.push('before');
+  if (b.checkin === t) out.push('day');
+  if (b.checkout === L.add(t, 1) && L.diff(b.checkin, b.checkout) > 1) out.push('out');
+  if (b.checkout <= t && b.checkout >= L.add(t, -2)) out.push('review');
+  return out.filter(k => !sent[k]);
+}
+function fillFor(b, body){
+  const r = roomById(b.roomId) || {};
+  return L.fill(body, { 손님: b.guest || '손님', 방: r.name, 입실: mdw(b.checkin), 퇴실: mdw(b.checkout), 박수: `${L.diff(b.checkin, b.checkout)}박`,
+    금액: b.amount != null ? won(b.amount) : '', 주소: r.address, 비번: r.doorCode, 와이파이: r.wifi, 와이파이비번: r.wifiPw });
+}
+const DOW = '일월화수목금토';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => `${Math.round(n || 0).toLocaleString('ko-KR')}원`;
+const man = n => { n = Math.round(n || 0); const a = Math.abs(n); if (a < 10000) return won(n); const m = Math.floor(a/10000), c = Math.round((a%10000)/1000); return `${n<0?'−':''}${m.toLocaleString('ko-KR')}만${c ? ` ${c}천` : ''}`; };
+const md = s => `${+s.slice(5,7)}/${+s.slice(8,10)}`;
+const mdw = s => `${md(s)}(${DOW[L.dow(s)]})`;
+const dotDate = s => `${s.slice(0,4)}.${s.slice(5,7)}.${s.slice(8,10)}(${DOW[L.dow(s)]})`;
+const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const store = { get(k){ try { return localStorage.getItem(k); } catch { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch {} } };
+const toInt = v => { if (v === '' || v === null || v === undefined) return null; const n = Math.round(Number(String(v).replace(/[^\d.-]/g, ''))); return Number.isFinite(n) ? n : null; };
+const ICON = {
+  today:'<path d="M12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/>',
+  cal:'<path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v10h14V9z"/>',
+  quote:'<path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm2 9v2h8v-2zm0 4v2h5v-2z"/>',
+  clean:'<path d="M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2z"/>',
+  money:'<path d="M4 13h4v8H4zm6-10h4v18h-4zm6 6h4v12h-4z"/>',
+  gear:'<path fill="none" stroke="currentColor" stroke-width="2" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.2-1.3L14.4 3h-4l-.4 2.4a7.6 7.6 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.2 1.3l.4 2.4h4l.4-2.4a7.6 7.6 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z"/>',
+  check:'<path d="M5 12l5 5L20 7" fill="none" stroke="currentColor" stroke-width="3"/>',
+};
+const svg = (k, attrs = '') => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" ${attrs}>${ICON[k]}</svg>`;
+
+/* ───── 상태 ───── */
+const S = {
+  db: null, admin: false, uid: null, ready: false, offline: false,
+  rooms: [], bookings: [], notes: [], cleanings: [], months: {}, app: {}, fixed: [], trash: [], logs: [], search: '',
+  loaded: new Set(),
+  tab: store.get('tab') || 'today',
+  weekStart: null, selDay: todayStr(), calMode: store.get('calMode') || 'month', calYm: todayStr().slice(0,7),
+  q: { ci: todayStr(), co: L.add(todayStr(), 6), platform: '33m2', mode: store.get('mode') || 'day', pct: 0, clean: false, extra: 0, idx: 0 },
+  ym: todayStr().slice(0,7), cleanSel: null,
+};
+const $app = document.getElementById('app');
+function toast(m){ const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
+const roomById = id => S.rooms.find(r => r.id === id);
+const roomName = id => (roomById(id) || {}).name || '삭제된 방';
+const fees = () => S.app.fees || {};
+const occOn = d => S.bookings.filter(b => b.checkin <= d && b.checkout > d).length;
+const qo = (o = {}) => ({ weekendPct: S.app.weekendPct, holidayPct: S.app.holidayPct, busyPct: S.app.busyPct, busyAt: S.app.busyAt, seasons: S.app.seasons, occFn: occOn, ...o });
+
+function weekStartOf(s){ const d = L.dow(s); return L.add(s, d === 0 ? -6 : 1 - d); }
+S.weekStart = weekStartOf(todayStr());
+
+/* ───── 저장소 연결 ───── */
+async function boot(){
+  if (!window.SB) return offline();
+  const sess = await SB.session();
+  if (!sess) return loginScreen();
+  if (!(await SB.isMember())) return notMember(sess.user.email);
+  const db = SB.db;
+  S.db = db; S.admin = true; S.uid = sess.user.email;
+  const watch = (name, fn) => db.collection(name).onSnapshot(snap => { fn(snap.docs.map(d => ({ id: d.id, ...d.data() }))); S.loaded.add(name); if (S.ready) render(); else afterLoad(); },
+    e => toast('저장소 연결이 끊겼어요. 새로고침해 주세요'));
+  watch('cleanings', rows => { S.cleanings = rows; });
+  watch('rooms', rows => { S.rooms = rows.sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || String(a.name).localeCompare(String(b.name))); scheduleReconcile(); });
+  watch('bookings', rows => { S.bookings = rows.sort((a, b) => a.checkin.localeCompare(b.checkin)); scheduleReconcile(); });
+  watch('notes', rows => { S.notes = rows.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)); });
+  watch('months', rows => { S.months = Object.fromEntries(rows.map(r => [r.id, r.items || []])); });
+  watch('settings', rows => { const by = Object.fromEntries(rows.map(r => [r.id, r])); S.app = by.app || {}; S.fixed = (by.fixed || {}).items || []; });
+  watch('trash', rows => { S.trash = rows.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)); });
+  watch('logs', rows => { S.logs = rows.flatMap(r => r.items || []).sort((a, b) => b.at - a.at); });
+  SB.live();
+}
+const HOME_EMAIL = 'home@bangjangbu.app';
+function loginScreen(){
+  $app.innerHTML = `<div class="wrap" style="padding-top:48px"><h1>방장부</h1>
+    <form class="card" id="lg" style="gap:10px"><span class="s">비밀번호를 넣어 주세요. 이 폰에서는 한 번만 넣으면 계속 유지돼요.</span>
+      <input type="email" name="username" value="${HOME_EMAIL}" autocomplete="username" hidden>
+      <div class="field"><label for="lg-pw">비밀번호</label><input id="lg-pw" type="password" inputmode="numeric" autocomplete="current-password"></div>
+      <button class="btn">들어가기</button><div class="hint" id="lg-msg"></div></form></div>`;
+  document.getElementById('lg').onsubmit = async e => { e.preventDefault();
+    const { error } = await SB.sb.auth.signInWithPassword({ email: HOME_EMAIL, password: document.getElementById('lg-pw').value });
+    if (error) { document.getElementById('lg-msg').textContent = '비밀번호가 맞지 않아요'; return; }
+    location.reload(); };
+}
+function notMember(email){ $app.innerHTML = `<div class="wrap" style="padding-top:40px"><h1>등록되지 않은<br><em>이메일이에요</em></h1><div class="notice">${esc(email)} 은 방장부 사용자로 등록되어 있지 않아요. 사장님께 등록을 부탁해 주세요.</div><button class="btn sec" onclick="SB.signOut()">다른 이메일로 로그인</button></div>`; }
+function offline(){ S.offline = true; $app.innerHTML = `<div class="wrap"><h1>저장소에 연결하지 못했어요</h1><div class="notice">인터넷 연결을 확인하고 새로고침해 주세요.</div></div>`; }
+function afterLoad(){
+  const need = S.admin ? ['cleanings','rooms','bookings','notes','months','settings','trash','logs'] : ['cleanings'];
+  if (!need.every(n => S.loaded.has(n))) return;
+  S.ready = true; render();
+}
+
+/* 변경 기록: 달마다 문서 하나에 모아 둔다 */
+async function logChange(text){
+  if (!S.db || !S.admin) return;
+  const ym = todayStr().slice(0,7), ref = S.db.collection('logs').doc(ym);
+  try { const snap = await ref.get(); const items = snap.exists ? (snap.data().items || []) : [];
+    await ref.set({ items: [...items, { at: Date.now(), by: S.uid, text: String(text).slice(0, 200) }].slice(-300) }); } catch {}
+}
+/* 예약이 바뀌면 청소 일정을 맞춘다 (동업자 화면에서만) */
+let reconT;
+function scheduleReconcile(){ clearTimeout(reconT); reconT = setTimeout(reconcile, 800); }
+async function reconcile(){
+  if (!S.admin || !S.loaded.has('cleanings') || !S.loaded.has('rooms') || !S.loaded.has('bookings')) return;
+  const from = L.add(todayStr(), -7), want = {};
+  for (const b of S.bookings){
+    if (b.checkout < from) continue;
+    const next = S.bookings.filter(x => x.roomId === b.roomId && x.id !== b.id && x.checkin >= b.checkout).map(x => x.checkin).sort()[0] || null;
+    want[b.id] = { roomId: b.roomId, roomName: roomName(b.roomId), date: b.checkout, nextCheckin: next };
+  }
+  const have = Object.fromEntries(S.cleanings.map(c => [c.id, c]));
+  const col = S.db.collection('cleanings');
+  try {
+    for (const [id, w] of Object.entries(want)){
+      const h = have[id];
+      if (!h) await col.doc(id).set({ ...w, steps: [], done: false });
+      else if (h.date !== w.date || h.nextCheckin !== w.nextCheckin || h.roomName !== w.roomName || h.roomId !== w.roomId) await col.doc(id).update(w);
+    }
+    for (const c of S.cleanings) if (!want[c.id] && !c.done && c.date >= from) await col.doc(c.id).delete();
+  } catch (e) { /* 다음 변경 때 다시 맞춤 */ }
+}
+
+/* ───── 화면 ───── */
+const TABS = [['today','오늘'],['cal','달력'],['quote','견적'],['clean','청소'],['money','정산']];
+function render(){
+  if (!S.ready) return;
+  const tabs = S.admin ? TABS : [['clean','청소']];
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
+  const view = { today: vToday, cal: vCal, quote: vQuote, clean: vClean, money: vMoney }[S.tab]();
+  const keepRail = document.querySelector('.rail')?.scrollLeft;
+  $app.innerHTML = `<div class="wrap">${view}</div>
+    <nav class="tabs" aria-label="메뉴"><div class="in" style="--n:${tabs.length}">${tabs.map(([k, l]) =>
+      `<button data-go="${k}" aria-current="${S.tab === k ? 'page' : 'false'}">${svg(k)}${l}</button>`).join('')}</div></nav>`;
+  if (S.tab === 'quote' && keepRail !== undefined){ const r = document.querySelector('.rail'); if (r) r.scrollLeft = keepRail; }
+}
+function header(sub){
+  return `<div class="top"><span class="date">${sub}</span>${S.admin ? `<button class="icon-btn" data-act="settings" aria-label="설정">${svg('gear')}</button>` : ''}</div>`;
+}
+const todayLabel = () => { const t = todayStr(); return `${+t.slice(5,7)}월 ${+t.slice(8,10)}일 ${DOW[L.dow(t)]}요일`; };
+
+/* 오늘 */
+function vToday(){
+  const t = todayStr(), ym = t.slice(0,7);
+  const outs = S.bookings.filter(b => b.checkout === t), ins = S.bookings.filter(b => b.checkin === t);
+  const noAmt = S.bookings.filter(b => (b.amount === null || b.amount === undefined) && b.checkout >= L.add(t, -60));
+  const monthItems = S.months[ym] || [];
+  const tasks = [];
+  for (const b of outs){ const cl = S.cleanings.find(c => c.id === b.id); if (cl && cl.done) continue;
+    const same = ins.some(x => x.roomId === b.roomId);
+    tasks.push({ kind:'clean', badge: roomName(b.roomId), tone:'warn', title: `${roomName(b.roomId)} ${same ? '당일 ' : ''}청소`, sub: same ? '11시 퇴실 · 15시 다음 손님' : '11시 퇴실', act:`go:clean`, btn:'청소 화면 열기' }); }
+  for (const b of S.bookings) for (const k of dueStages(b, t))
+    tasks.push({ kind:'msg', badge: roomName(b.roomId), tone:'', title: `${stageName(k)} 보내기`, sub: `${esc(b.guest) || '손님'} · ${platName(b.platform)} · ${mdw(b.checkin)}~${mdw(b.checkout)}`, act:`notes:${b.id}:${k}`, btn:'문자 복사하기' });
+  for (const b of noAmt.slice(0, 3)) tasks.push({ kind:'amt', badge:'₩', tone:'good', title: `${roomName(b.roomId)} 받는 금액 입력`, sub: `${platName(b.platform)} · ${mdw(b.checkin)}부터`, act:`booking:${b.id}`, btn:'금액 넣기' });
+  if (!monthItems.some(x => x.category === '관리비')) tasks.push({ kind:'mgmt', badge:'₩', tone:'good', title:`${+ym.slice(5)}월 관리비 입력`, sub:'고지서 나오면 넣어 주세요', act:'expense:관리비', btn:'관리비 넣기' });
+
+  const occ = S.rooms.filter(r => S.bookings.some(b => b.roomId === r.id && b.checkin <= t && b.checkout > t)).length;
+  const first = tasks[0], rest = tasks.slice(1);
+  const headline = tasks.length ? `오늘 챙길 일이<br><em>${tasks.length}개</em> 있어요` : `오늘은<br>챙길 일이 <em>없어요</em>`;
+  return `${header(todayLabel())}<h1>${headline}</h1>
+    ${first ? `<div class="card"><div class="row"><span class="badge big ${first.tone}">${esc(first.badge)}</span><span class="grow"><span class="t b">${esc(first.title)}</span><span class="s">${first.sub}</span></span></div>
+      <button class="btn" data-act="${first.act}">${first.btn}</button></div>` : `<div class="card"><div class="empty">입실·퇴실도, 비어 있는 금액도 없어요</div></div>`}
+    ${rest.length ? `<div class="card tight">${rest.map(x => `<button class="list-item" data-act="${x.act}"><span class="badge ${x.tone}">${esc(x.badge)}</span><span class="grow"><span class="t">${esc(x.title)}</span><span class="s">${x.sub}</span></span><span class="chev">›</span></button>`).join('')}</div>` : ''}
+    <div class="card"><div class="row"><span class="grow"><span class="s" style="font-weight:600;font-size:14px">지금 손님 있는 방</span><span style="font-size:22px;font-weight:800">${S.rooms.length}개 중 ${occ}개</span></span>
+      <span class="occ">${S.rooms.map((r, i) => `<span class="${i < occ ? 'on' : ''}"></span>`).join('')}</span></div>
+      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px"><span class="s" style="font-size:14px;font-weight:600">${+ym.slice(5)}월 가동률</span><b class="num">${Math.round(monthCalc(ym).occ * 100)}%</b></div></div>
+    <div class="btns"><button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button><button class="btn sec" data-act="paste">알림 붙여넣어 등록</button></div>`;
+}
+
+/* 달력 */
+function occupant(roomId, day){ return S.bookings.find(b => b.roomId === roomId && b.checkin <= day && b.checkout > day); }
+function nowStaying(){
+  const t = todayStr();
+  return `<div class="card" style="gap:2px"><h2>지금 머무는 손님</h2>${S.rooms.map(r => { const b = occupant(r.id, t);
+    const nx = S.bookings.filter(x => x.roomId === r.id && x.checkin > t).sort((a, c) => a.checkin.localeCompare(c.checkin))[0];
+    return b ? `<button class="list-item" data-act="booking:${b.id}"><span class="badge" style="background:${pc(b.platform)};color:#fff">${esc(String(r.name).replace('호',''))}</span>
+      <span class="grow"><span class="t">${esc(b.guest) || '이름 없음'} <span class="s" style="font-weight:600;color:${pc(b.platform)}">${platName(b.platform)}</span></span><span class="s">${mdw(b.checkin)} ~ ${mdw(b.checkout)} 퇴실 · ${L.diff(t, b.checkout)}박 남음</span></span><span class="chev">›</span></button>`
+    : `<div class="list-item"><span class="badge">${esc(String(r.name).replace('호',''))}</span><span class="grow"><span class="t" style="color:var(--sub)">빈방</span><span class="s">${nx ? `다음 입실 ${mdw(nx.checkin)} · ${esc(nx.guest) || platName(nx.platform)}` : '다음 예약 없음'}</span></span></div>`; }).join('')}</div>`;
+}
+function vMonth(){
+  const ym = S.calYm, [m1, m2] = L.monthRange(ym), t = todayStr();
+  const n = L.diff(m1, m2), days = Array.from({ length: n }, (_, i) => L.add(m1, i));
+  const W = 34;
+  const head = days.map(d => { const w = L.dow(d); return `<div class="mg-d ${w === 0 || w === 6 ? 'we' : ''} ${d === t ? 'today' : ''}"><span>${DOW[w]}</span><b>${+d.slice(8)}</b></div>`; }).join('');
+  const rows = S.rooms.map(r => {
+    const bars = S.bookings.filter(b => b.roomId === r.id && b.checkin < m2 && b.checkout > m1).map(b => {
+      const s0 = b.checkin < m1 ? m1 : b.checkin, e0 = b.checkout > m2 ? m2 : b.checkout;
+      const left = L.diff(m1, s0) * W + (b.checkin < m1 ? 0 : W / 2), right = L.diff(m1, e0) * W + (b.checkout > m2 ? 0 : W / 2);
+      return `<button class="mg-bar" data-act="booking:${b.id}" style="left:${left}px;width:${Math.max(18, right - left - 2)}px;background:${pc(b.platform)}" title="${esc(b.guest)} ${platName(b.platform)} ${md(b.checkin)}~${md(b.checkout)}">${esc(b.guest) || platName(b.platform)} · ${platName(b.platform)}</button>`; }).join('');
+    return `<div class="mg-row"><span class="mg-rn">${esc(r.name)}</span><div class="mg-track" style="width:${n * W}px">${days.map((d, i) => `<span class="mg-c ${L.dow(d) === 0 || L.dow(d) === 6 ? 'we' : ''} ${d === t ? 'today' : ''}" style="left:${i * W}px;width:${W}px"></span>`).join('')}${bars}</div></div>`; }).join('');
+  const m = monthCalc(ym);
+  return `<div class="weekbar"><h1 style="margin:0;font-size:22px">${+ym.slice(0,4)}년 ${+ym.slice(5)}월</h1>
+      <span class="monthbar"><button data-act="calym:-1" aria-label="지난달">‹</button><button data-act="calym:0" style="width:auto;padding:0 12px;font-size:14px;font-weight:600;color:var(--accent)">이번 달</button><button data-act="calym:1" aria-label="다음 달">›</button></span></div>
+    <div class="card" style="padding:12px 0 12px 12px;gap:8px">
+      <div class="mg" id="mg"><div class="mg-row mg-head"><span class="mg-rn"></span><div class="mg-track" style="width:${n * W}px;display:flex">${head}</div></div>${S.rooms.length ? rows : '<div class="empty">설정에서 방을 먼저 넣어 주세요</div>'}</div>
+      <div class="legend" style="padding-right:12px">${PLATS.map(p => `<span style="color:var(--p-${p.id})">● ${p.name}</span>`).join('')}</div>
+      <span class="s" style="padding-right:12px">옆으로 밀어서 날짜를 보고, 막대를 누르면 예약을 열어요 · 이번 달 가동률 ${m.occ}%</span>
+    </div>`;
+}
+function vCal(){
+  const modeBar = `<div class="seg" role="tablist" style="display:flex;gap:6px;margin:4px 0 10px"><button class="chip" data-act="calmode:month" aria-pressed="${S.calMode === 'month'}">월 달력</button><button class="chip" data-act="calmode:week" aria-pressed="${S.calMode !== 'month'}">주간</button></div>`;
+  if (S.calMode === 'month'){
+    const [y, m] = [S.calYm.slice(0,4), +S.calYm.slice(5,7)];
+    return `${header(`${y}년 ${m}월`)}
+    <div class="search"><input type="search" id="search" placeholder="손님 이름·전화·메모로 예약 찾기" value="${esc(S.search || '')}" aria-label="예약 검색"><div id="search-res">${searchResults()}</div></div>
+    ${modeBar}${vMonth()}${nowStaying()}
+    <button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button>`;
+  }
+  return vWeek(modeBar);
+}
+function vWeek(modeBar){
+  const t = todayStr(), days = Array.from({ length: 7 }, (_, i) => L.add(S.weekStart, i));
+  const head = days.map(d => { const w = L.dow(d);
+    return `<button class="day ${w === 0 || w === 6 ? 'we' : ''} ${d === t ? 'today' : ''}" data-day="${d}" aria-pressed="${d === S.selDay}"><span>${DOW[w]}</span><b>${+d.slice(8)}</b></button>`; }).join('');
+  const rows = S.rooms.map(r => `<span class="rn">${esc(r.name)}</span>${days.map(d => { const b = occupant(r.id, d);
+    return b ? `<button class="dot ${d === L.add(b.checkout, -1) ? 'last' : ''}" style="background:${pc(b.platform)}" data-act="booking:${b.id}" data-bid="${b.id}" data-day="${d}" aria-label="${esc(r.name)} ${mdw(d)} ${platName(b.platform)}"></button>` : `<span class="dot" aria-label="${esc(r.name)} ${mdw(d)} 빈방"></span>`; }).join('')}`).join('');
+  const frees = days.map(d => { const f = S.rooms.filter(r => !occupant(r.id, d)).length; return `<span class="free ${f >= 3 ? 'many' : ''}">${f}</span>`; }).join('');
+  const sd = S.selDay, evs = [];
+  for (const b of S.bookings){
+    if (b.checkout === sd) evs.push({ tm:'11:00', c:'var(--warn)', txt:`${roomName(b.roomId)} 퇴실 · 청소`, id:b.id });
+    if (b.checkin === sd) evs.push({ tm:'15:00', c:'var(--good)', txt:`${roomName(b.roomId)} 입실 · ${esc(b.guest) || platName(b.platform)}`, id:b.id });
+  }
+  const freeRooms = S.rooms.filter(r => !occupant(r.id, sd));
+  const [y, m] = [S.weekStart.slice(0,4), +S.weekStart.slice(5,7)];
+  return `${header(`${y}년 ${m}월`)}
+    <div class="search"><input type="search" id="search" placeholder="손님 이름·전화·메모로 예약 찾기" value="${esc(S.search || '')}" aria-label="예약 검색"><div id="search-res">${searchResults()}</div></div>
+    ${modeBar}
+    <div class="weekbar"><h1 style="margin:0;font-size:22px">${m}월 ${Math.ceil((+S.weekStart.slice(8) + 6)/7)}째 주</h1>
+      <span class="monthbar"><button data-act="week:-1" aria-label="지난주">‹</button><button data-act="week:0" style="width:auto;padding:0 12px;font-size:14px;font-weight:600;color:var(--accent)">오늘</button><button data-act="week:1" aria-label="다음 주">›</button></span></div>
+    <div class="card" style="padding:14px 10px;gap:10px">
+      <div class="wk"><span></span>${head}</div>
+      <div class="dots">${S.rooms.length ? `<div class="wk" style="row-gap:10px">${rows}<span class="rn" style="color:var(--sub);font-size:11px">빈방</span>${frees}</div>` : `<div class="empty">설정에서 방을 먼저 넣어 주세요</div>`}
+        <div class="legend">${PLATS.map(p => `<span style="color:var(--p-${p.id})">● ${p.name}</span>`).join('')}</div></div>
+      <span class="s" style="text-align:center">점을 옆으로 끌면 예약이 옮겨지고, 마지막 날 점(테두리)을 끌면 늘어나요</span>
+    </div>
+    <div class="card" style="gap:4px"><h2>${mdw(sd)}</h2>
+      ${evs.map(e => `<button class="ev" data-act="booking:${e.id}"><span class="tm" style="color:${e.c}">${e.tm}</span><span class="t">${e.txt}</span></button>`).join('')}
+      <div class="ev"><span class="tm" style="color:var(--sub)">빈방</span><span class="t">${freeRooms.length ? freeRooms.map(r => esc(r.name)).join(' · ') : '없음 (만실)'}</span></div>
+      ${freeRooms.length ? `<button class="btn sec" data-act="quoteFrom:${sd}" style="margin-top:8px">${mdw(sd)}부터 견적 만들기</button>` : ''}
+    </div>
+    ${nowStaying()}
+    <button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button>`;
+}
+
+function searchResults(){
+  const q = String(S.search || '').trim().toLowerCase(); if (!q) return '';
+  const hits = S.bookings.filter(b => [b.guest, b.phone, b.memo, roomName(b.roomId), platName(b.platform)].some(v => String(v || '').toLowerCase().includes(q))).slice(-20).reverse();
+  return `<div class="card tight" style="margin-top:8px">${hits.length ? hits.map(b => `<button class="list-item" data-act="booking:${b.id}"><span class="badge">${esc(roomName(b.roomId))}</span><span class="grow"><span class="t">${esc(b.guest) || '이름 없음'} ${b.phone ? `<span class="s">${esc(b.phone)}</span>` : ''}</span><span class="s">${platName(b.platform)} · ${mdw(b.checkin)} → ${mdw(b.checkout)}</span></span><span class="chev">›</span></button>`).join('') : '<div class="empty">찾는 예약이 없어요</div>'}</div>`;
+}
+/* 달력 점 끌기: 가운데 점 = 예약 옮기기, 마지막 날 점 = 기간 늘리기·줄이기 */
+const DRAG = { on: null, justDragged: false };
+document.addEventListener('pointerdown', e => {
+  const dot = e.target.closest('.dot[data-bid]'); if (!dot || !S.admin) return;
+  const b = S.bookings.find(x => x.id === dot.dataset.bid); if (!b) return;
+  const days = document.querySelectorAll('.day'); const cw = days.length > 1 ? days[1].getBoundingClientRect().left - days[0].getBoundingClientRect().left : 40;
+  DRAG.on = { b, x0: e.clientX, cw, k: 0, moved: false, mode: dot.classList.contains('last') ? 'extend' : 'move', id: e.pointerId };
+});
+document.addEventListener('pointermove', e => {
+  const d = DRAG.on; if (!d || e.pointerId !== d.id) return;
+  const dx = e.clientX - d.x0; if (Math.abs(dx) > 8) d.moved = true; if (!d.moved) return;
+  d.k = Math.round(dx / d.cw);
+  document.querySelectorAll(`.dot[data-bid="${CSS.escape(d.b.id)}"]`).forEach(el => { el.style.transform = (d.mode === 'move' || el.classList.contains('last')) ? `translateX(${d.k * d.cw}px)` : ''; el.style.opacity = '.75'; });
+  const t = document.getElementById('toast'); clearTimeout(toast.h); t.hidden = false;
+  const ci = d.mode === 'move' ? L.add(d.b.checkin, d.k) : d.b.checkin, co = L.add(d.b.checkout, d.k);
+  t.textContent = d.k === 0 ? '제자리' : co <= ci ? '1박보다 짧게는 안 돼요' : `${d.mode === 'move' ? '옮기기' : '기간 바꾸기'}: ${mdw(ci)} → ${mdw(co)}`;
+});
+document.addEventListener('pointerup', async e => {
+  const d = DRAG.on; if (!d || e.pointerId !== d.id) return; DRAG.on = null;
+  if (!d.moved) return;
+  DRAG.justDragged = true; setTimeout(() => DRAG.justDragged = false, 400);
+  document.getElementById('toast').hidden = true;
+  const ci = d.mode === 'move' ? L.add(d.b.checkin, d.k) : d.b.checkin, co = L.add(d.b.checkout, d.k);
+  if (!d.k || co <= ci){ render(); return; }
+  const clash = S.bookings.find(x => x.id !== d.b.id && x.roomId === d.b.roomId && x.checkin < co && x.checkout > ci);
+  if (clash){ render(); toast(`겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})`); return; }
+  const keep = { ...d.b }; delete keep.id;
+  try { await S.db.collection('bookings').doc(d.b.id).set({ ...keep, checkin: ci, checkout: co, updatedAt: Date.now() });
+    logChange(`${roomName(d.b.roomId)} ${d.b.guest || ''} 예약을 ${md(ci)}~${md(co)}로 ${d.mode === 'move' ? '옮김' : '기간 변경'}`);
+    toast(`${md(ci)}~${md(co)}로 바꿨어요`); }
+  catch { render(); toast('바꾸지 못했어요. 다시 해 주세요'); }
+});
+document.addEventListener('pointercancel', () => { if (DRAG.on){ DRAG.on = null; render(); } });
+
+/* 견적 */
+function vQuote(){
+  const q = S.q, n = L.diff(q.ci, q.co);
+  const valid = n > 0;
+  const cards = S.rooms.map((r, i) => {
+    const conf = valid ? S.bookings.filter(b => b.roomId === r.id && b.checkin < q.co && b.checkout > q.ci) : [];
+    const x = valid ? L.quote(r, n, qo(q)) : null;
+    const [bg, ink] = ROOM_TONES[i % ROOM_TONES.length];
+    const noRate = !(L.rate(r, q.platform).rent);
+    return `<div class="rcard ${conf.length ? 'busy' : ''}" style="--rc-bg:var(${bg});--rc-ink:var(${ink})">
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><span class="rname">${esc(r.name)}</span>
+        ${conf.length ? `<span class="pill bad">예약 있음</span>` : `<span class="pill acc" style="background:var(--card)">${platName(q.platform)} 요금</span>`}</div>
+      ${noRate ? `<div class="hint">설정에서 이 방 요금을 먼저 넣어 주세요</div>` : !valid ? `<div class="hint">퇴실일을 입실일 뒤로 골라 주세요</div>` : `
+      <div class="lines num">
+        <span><span>임대료 주 ${x.rent.toLocaleString('ko-KR')}</span><span>${won(x.rentBase)}</span></span>
+        ${x.adjAmt ? `<span style="color:${x.adjAmt > 0 ? 'var(--warn)' : 'var(--good)'}"><span>주말·공휴일·성수기</span><span>${x.adjAmt > 0 ? '+' : '−'}${won(Math.abs(x.adjAmt))}</span></span>` : ''}
+        ${x.pct ? `<span style="color:var(--good)"><span>임대료 ${x.pct}% 할인${x.floored ? ' (최저가에서 멈춤)' : ''}</span><span>−${won(x.rentAmt - x.rentDisc)}</span></span>` : ''}
+        <span><span>관리비 주 ${x.mgmt.toLocaleString('ko-KR')}</span><span>${won(x.mgmtAmt)}</span></span>
+        ${x.persons ? `<span><span>인원 추가 ${x.persons}명</span><span>${won(x.extraAmt)}</span></span>` : ''}
+        ${x.clean ? `<span><span>청소비</span><span>${won(x.clean)}</span></span>` : ''}
+        ${x.deposit ? `<span><span>보증금 (돌려드림)</span><span>${won(x.deposit)}</span></span>` : ''}
+      </div>
+      <div class="tot"><span style="font-weight:600">이용 금액</span><b class="num">${won(x.net)}</b></div>
+      ${conf.length ? `<div class="hint">${conf.map(c => `${platName(c.platform)} ${md(c.checkin)}~${md(c.checkout)}`).join(', ')}와 겹쳐요</div>` : `
+      <div class="btns"><button class="btn sec" data-act="copyq:${r.id}" style="background:var(--card)">안내문 복사</button><button class="btn" data-act="bookq:${r.id}">예약 등록</button></div>`}`}
+    </div>`;
+  }).join('');
+  const free = valid ? S.rooms.filter(r => !S.bookings.some(b => b.roomId === r.id && b.checkin < q.co && b.checkout > q.ci)).length : 0;
+  const pres = [['1주',6],['2주',12],['4주',24],['8주',48],['1달',null]];
+  const curN = n, monthN = valid ? L.diff(q.ci, L.fromT(Date.UTC(+q.ci.slice(0,4), +q.ci.slice(5,7), +q.ci.slice(8,10)))) : -1;
+  return `${header('견적')}
+    <h1>${valid ? `${md(q.ci)} ~ ${md(q.co)}, ${L.periodLabel(n, q.mode)}<br>빈방 <em>${free}개</em>를 받을 수 있어요` : '날짜를<br>골라 주세요'}</h1>
+    <div class="card">
+      <div class="dates"><label>체크인 15시<input type="date" id="q-ci" value="${q.ci}"></label><span class="nights num">${valid ? `${n}박` : '-'}</span><label>체크아웃 11시<input type="date" id="q-co" value="${q.co}"></label></div>
+      <div class="chips">${pres.map(([l, k]) => `<button class="chip" data-act="preset:${k ?? 'm'}" aria-pressed="${k ? curN === k : curN === monthN}">${l}</button>`).join('')}
+        <button class="chip" data-act="nudge:-1">−1박</button><button class="chip" data-act="nudge:1">+1박</button></div>
+      <div class="opt"><select id="q-plat" class="chip" aria-label="플랫폼">${PLATS.map(p => `<option value="${p.id}" ${p.id === q.platform ? 'selected' : ''}>${p.name}</option>`).join('')}</select>
+        <button class="chip" data-act="mode" aria-pressed="false">${q.mode === 'week' ? '주 단위 올림' : '일할 계산'}</button>
+        <button class="chip" data-act="clean" aria-pressed="${q.clean}">청소비 ${q.clean ? '포함' : '제외'}</button>
+        <button class="chip" data-act="extra">인원 ${q.extra ? `+${q.extra}명` : '추가 없음'}</button>
+        <label class="chip" style="display:inline-flex;align-items:center;gap:4px">할인<input type="number" id="q-pct" min="0" max="100" value="${q.pct || ''}" placeholder="0" style="width:44px;border:0;background:none;text-align:right;padding:0">%</label></div>
+    </div>
+    ${S.rooms.length ? `<div class="rail" tabindex="0" aria-label="방 카드">${cards}</div>
+      <div class="pager">${S.rooms.map((r, i) => `<button data-act="slide:${i}" aria-label="${esc(r.name)}"></button>`).join('')}</div>` : `<div class="card"><div class="empty">설정에서 방을 먼저 넣어 주세요</div></div>`}`;
+}
+function quoteText(room, x){
+  const q = S.q, L2 = [];
+  L2.push('안녕하세요:-) 기다려주셔서 감사합니다!', '', '문의주신 날짜로 계산해봤습니다☺️', '');
+  L2.push(`📅 기간: ${dotDate(q.ci)} ~ ${dotDate(q.co)} / ${L.periodLabel(x.n, x.mode)}`, '');
+  L2.push(x.pct ? `💰 숙박비: ${won(x.stay)} → 임대료 ${x.pct}% 할인 적용 ${won(x.stayDisc)}` : `💰 숙박비: ${won(x.stay)}`);
+  if (x.persons) L2.push(`👥 인원 추가: ${x.persons}명 (1명당 주 ${won(x.extra)}) ${won(x.extraAmt)}`);
+  if (x.clean) L2.push(`🧹 청소비: ${won(x.clean)}`);
+  if (x.deposit) L2.push(`🔑 보증금: ${won(x.deposit)} (퇴실 후 이상 없으면 전액 환불)`);
+  L2.push('', `✅ 총 결제금액: ${won(x.total)}`);
+  if (x.deposit) L2.push(`(보증금 제외 실 이용금액 ${won(x.net)})`);
+  L2.push('');
+  L2.push(x.pct ? `${x.n >= 24 ? '장기로 이용해주셔서 ' : ''}특별히 ${x.pct}% 할인 적용해드렸어요! 확인해보시고 괜찮으시면 말씀 주세요~ 감사합니다:-)` : '확인해보시고 괜찮으시면 말씀 주세요~ 감사합니다:-)');
+  return L2.join('\n');
+}
+
+/* 청소 */
+function vClean(){
+  const t = todayStr();
+  const list = S.cleanings.filter(c => c.date >= L.add(t, -2)).sort((a, b) => a.date.localeCompare(b.date) || String(a.roomName).localeCompare(String(b.roomName)));
+  const pending = list.filter(c => !c.done);
+  const cur = list.find(c => c.id === S.cleanSel) || pending[0];
+  const head = S.admin ? header('청소') : `<div class="top"><span class="date">${todayLabel()} · 청소</span></div>`;
+  if (!cur) return `${head}<h1>예정된 청소가<br><em>없어요</em></h1><div class="card"><div class="empty">퇴실이 잡히면 여기에 자동으로 생겨요</div></div>`;
+  const steps = Array.isArray(cur.steps) ? cur.steps : [];
+  const doneN = cur.done ? STEPS.length : steps.length;
+  const C = 289, off = C * (1 - doneN / STEPS.length);
+  const sameDay = cur.nextCheckin === cur.date;
+  let sub = cur.nextCheckin ? `다음 입실 ${mdw(cur.nextCheckin)}${sameDay ? ' 15시' : ''}` : '다음 손님 없음';
+  let big = cur.done ? '청소를<br>마쳤어요' : cur.date === t ? (sameDay ? '15시 입실 전까지<br>끝내야 해요' : '오늘 퇴실 후<br>청소해요') : `${mdw(cur.date)}<br>퇴실 후 청소`;
+  const firstOpen = STEPS.findIndex((_, i) => !steps.includes(i));
+  return `${head}
+    <div class="ring"><svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="${STEPS.length}단계 중 ${doneN}단계 완료">
+      <circle cx="56" cy="56" r="46" fill="none" stroke="var(--line)" stroke-width="12"/>
+      <circle cx="56" cy="56" r="46" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 56 56)"/>
+      <text x="56" y="54" text-anchor="middle" font-size="26" font-weight="800" fill="var(--ink)">${doneN}/${STEPS.length}</text>
+      <text x="56" y="74" text-anchor="middle" font-size="12" font-weight="600" fill="var(--sub)">완료</text></svg>
+      <span class="grow"><span class="s" style="font-size:14px;font-weight:600">${esc(cur.roomName)} · ${sub}</span><span style="font-size:22px;font-weight:800;line-height:1.35">${big}</span></span></div>
+    <div class="card" style="padding:14px 16px;gap:8px">
+      <div class="row" hidden style="justify-content:space-between"><span class="s" style="font-weight:600">담당</span>
+        ${S.admin ? `<select class="chip" data-clean-assign="${cur.id}" aria-label="청소 담당">${opts([['', '정하지 않음'], ...(S.app.cleaners || []).map(n => [n, n])], cur.assignee || '')}</select>` : `<b>${esc(cur.assignee) || '정하지 않음'}</b>`}</div>
+      <div class="row" style="justify-content:space-between;align-items:flex-start"><span class="s" style="font-weight:600;padding-top:2px">메모</span><span class="grow" style="text-align:right;white-space:pre-wrap">${esc(cur.memo) || '<span class="s">없음</span>'}</span></div>
+      <button class="btn sec" data-act="cleanmemo:${cur.id}">메모 남기기 (고장·부족한 비품 등)</button>
+    </div>
+    ${(() => { const room = roomById(cur.roomId) || {}; const items = [S.app.packing, room.packing].map(x => String(x || '').trim()).filter(Boolean).join('\n').split('\n').map(x => x.trim()).filter(Boolean);
+      return `<div class="card" style="padding:14px 16px;gap:6px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">챙겨갈 것</h2><span class="s">${esc(room.name || cur.roomName || '')}</span></div>
+        ${items.length ? items.map(x => `<div class="row" style="gap:8px"><span style="color:var(--accent)">•</span><span>${esc(x)}</span></div>`).join('') : '<span class="s">설정 → 청소 갈 때 챙길 것에 적어 두면 여기 떠요</span>'}</div>`; })()}
+    ${STEPS.map((st, i) => { const on = cur.done || steps.includes(i);
+      return `<button class="step ${!cur.done && i === firstOpen ? 'now' : ''}" data-act="step:${cur.id}:${i}" aria-pressed="${on}"><span class="ck">${on ? svg('check', 'style="width:16px;height:16px;color:var(--accent-ink)"') : ''}</span><span class="grow"><span class="t">${st}</span>${!cur.done && i === firstOpen ? '<span class="s">지금 할 일</span>' : ''}</span></button>`; }).join('')}
+    ${list.length > 1 ? `<h2 style="margin-top:8px">청소 목록</h2><div class="card tight">${list.map(c => `<button class="list-item" data-act="pickclean:${c.id}"><span class="badge ${c.done ? 'good' : c.nextCheckin === c.date ? 'warn' : ''}">${esc(String(c.roomName).replace('호','')) || '-'}</span>
+      <span class="grow"><span class="t">${esc(c.roomName)} · ${mdw(c.date)}</span><span class="s">${c.done ? '완료' : c.nextCheckin === c.date ? '당일 입실 · 11시~15시' : c.nextCheckin ? `다음 입실 ${mdw(c.nextCheckin)}` : '다음 손님 없음'}${c.assignee ? ` · ${esc(c.assignee)}` : ''}${c.memo ? ' · 메모 있음' : ''}</span></span>${c.id === cur.id ? '<span class="pill acc">보는 중</span>' : '<span class="chev">›</span>'}</button>`).join('')}</div>` : ''}`;
+}
+
+/* 정산 */
+function monthCalc(ym){ return L.month(ym, { bookings: S.bookings, fees: fees(), fixed: S.fixed, items: S.months[ym] || [], rooms: S.rooms.length }); }
+function vMoney(){
+  const ym = S.ym, m = monthCalc(ym), prev = monthCalc(L.shiftMonth(ym, -1));
+  const series = Array.from({ length: 6 }, (_, i) => { const k = L.shiftMonth(ym, i - 5); return { k, v: monthCalc(k).profit }; });
+  const max = Math.max(1, ...series.map(s => s.v)), min = Math.min(0, ...series.map(s => s.v));
+  const X = i => 14 + i * (332 / 5), Y = v => 96 - (v - min) / (max - min || 1) * 80;
+  const path = series.map((s, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(s.v).toFixed(1)}`).join(' ');
+  const d = m.profit - prev.profit;
+  const plats = Object.entries(m.byPlat).sort((a, b) => b[1] - a[1]);
+  const items = S.months[ym] || [];
+  const partners = S.app.partners || [];
+  const shareSum = partners.reduce((s, p) => s + (Number(p.share) || 0), 0) || 100;
+  return `${header(`${ym.slice(0,4)}년`)}
+    <div class="row" style="justify-content:space-between"><span class="monthbar"><button data-act="month:-1" aria-label="지난달">‹</button><h2>${+ym.slice(5)}월 순수익</h2><button data-act="month:1" aria-label="다음 달">›</button></span></div>
+    <div><div class="big num">${Math.round(m.profit).toLocaleString('ko-KR')}<small>원</small></div>
+      <div class="delta" style="color:${d >= 0 ? 'var(--good)' : 'var(--bad)'}">${d >= 0 ? '▲' : '▼'} ${won(Math.abs(d))} · 지난달보다</div></div>
+    <div class="chart"><svg viewBox="0 0 360 118" role="img" aria-label="최근 6개월 순수익">
+      <line x1="0" x2="360" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>
+      <path d="${path}" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+      ${series.map((s, i) => `<circle cx="${X(i)}" cy="${Y(s.v)}" r="${i === 5 ? 6 : 3.5}" fill="${i === 5 ? 'var(--card)' : 'var(--good)'}" stroke="var(--good)" stroke-width="${i === 5 ? 3 : 0}"/>
+        <text x="${X(i)}" y="114" text-anchor="middle" font-size="11" fill="var(--sub)">${+s.k.slice(5)}월</text>`).join('')}</svg></div>
+    <div class="card"><div class="trio">
+      <span><span class="s">매출</span><b class="num">${man(m.gross)}</b></span>
+      <span><span class="s">수수료</span><b class="num">${man(m.fee)}</b></span>
+      <span><span class="s">나간 돈</span><b class="num">${man(m.fixedSum + m.varSum)}</b></span></div>
+      ${m.missing.length ? `<div class="notice">받는 금액이 비어 있는 예약 ${m.missing.length}건은 빠져 있어요. <button class="chip" data-act="booking:${m.missing[0].id}" style="margin-left:4px">입력하기</button></div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><span class="t" style="font-size:14px">가동률 <span class="s">방 ${S.rooms.length}개 · ${m.nights}박</span></span><b class="num">${Math.round(m.occ * 100)}%</b></div>
+        <div class="bar"><i style="width:${Math.min(100, m.occ * 100).toFixed(1)}%;background:var(--accent)"></i></div></div>
+      <span class="s">예약 금액은 그 달에 묵은 날 수만큼 나눠 넣어요</span></div>
+    <div class="card" hidden><div class="row" style="justify-content:space-between"><h2>앞으로 14일 가동률</h2><b class="num">${Math.round(L.outlook(todayStr(), 14, S.rooms.length, S.bookings).reduce((s, x) => s + x.rate, 0) / 14 * 100)}%</b></div>
+      <div style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;align-items:end;height:84px">${L.outlook(todayStr(), 14, S.rooms.length, S.bookings).map(x =>
+        `<span title="${mdw(x.d)} ${x.occ}/${S.rooms.length}" style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:3px;align-items:center"><span style="width:100%;border-radius:4px;height:${Math.max(4, x.rate * 64)}px;background:${x.rate >= 1 ? 'var(--accent)' : x.rate >= .6 ? 'color-mix(in srgb,var(--accent) 60%,var(--card))' : 'var(--empty)'}"></span><span style="font-size:10px;color:${[0,6].includes(L.dow(x.d)) ? 'var(--bad)' : 'var(--sub)'}">${+x.d.slice(8)}</span></span>`).join('')}</div>
+      <span class="s">빈 날이 몰린 곳은 견적에서 할인을 걸어 채워 보세요</span></div>
+    <div class="card"><h2>플랫폼별 매출</h2>${plats.length ? plats.map(([p, v]) => `<div style="display:flex;flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between"><span class="t" style="font-size:14px">${platName(p)}${fees()[p] ? ` <span class="s">수수료 ${fees()[p]}%</span>` : ''}</span><b class="num">${man(v)}</b></div><div class="bar"><i style="width:${(v / plats[0][1] * 100).toFixed(1)}%;background:${pc(p)}"></i></div></div>`).join('') : '<div class="empty">이 달 매출이 아직 없어요</div>'}</div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2>${+ym.slice(5)}월에 나간 돈</h2><b class="num">${won(m.fixedSum + m.varSum)}</b></div>
+      <div class="card tight" style="padding:0">
+        ${S.fixed.map(f => `<div class="list-item"><span class="grow"><span class="t">${esc(f.label)}</span><span class="s">매달 고정</span></span><b class="num">${won(f.amount)}</b></div>`).join('')}
+        ${items.map(x => `<button class="list-item" data-act="expense-edit:${x.id}"><span class="grow"><span class="t">${esc(x.category)}${x.roomId ? ` · ${esc(roomName(x.roomId))}` : ''}</span><span class="s">${esc(x.memo) || '이번 달'}</span></span><b class="num">${won(x.amount)}</b></button>`).join('')}
+        ${!S.fixed.length && !items.length ? '<div class="empty">월세 같은 고정비는 설정에서, 관리비·전기는 아래에서 넣어요</div>' : ''}
+      </div>
+      <button class="btn sec" data-act="expense:">＋ 이번 달 지출 넣기 (관리비·전기 등)</button></div>
+    <button class="btn sec" data-act="csv">${+ym.slice(5)}월 세무 자료 받기 (엑셀에서 열리는 파일)</button>
+    <div class="card" hidden><h2>동업자 정산</h2>${partners.length ? partners.map(p => `<div class="row" style="justify-content:space-between"><span class="t">${esc(p.name)} <span class="s">${p.share}%</span></span><b class="num">${won(m.profit * (Number(p.share) || 0) / shareSum)}</b></div>`).join('') + (shareSum !== 100 ? `<div class="hint bad">지분 합계가 ${shareSum}%예요. 설정에서 100%로 맞춰 주세요</div>` : '') : '<div class="empty">설정에서 동업자와 지분을 넣으면 각자 몫을 계산해요</div>'}</div>`;
+}
+
+/* ───── 시트 ───── */
+function sheet(html, onSubmit){
+  const bg = document.createElement('div'); bg.className = 'sheet-bg';
+  bg.innerHTML = `<form class="sheet" novalidate><span class="grab"></span>${html}</form>`;
+  bg.addEventListener('click', e => { if (e.target === bg) bg.remove(); });
+  const form = bg.querySelector('form');
+  form.addEventListener('submit', async e => {
+    e.preventDefault(); const btn = e.submitter; if (btn) btn.disabled = true;
+    try { const msg = await onSubmit(new FormData(form), btn?.value, form); if (msg !== false){ bg.remove(); if (msg) toast(msg); } else if (btn) btn.disabled = false; }
+    catch (err) { const h = form.querySelector('.err'); if (h) h.textContent = err.message || '저장하지 못했어요. 다시 눌러 주세요'; if (btn) btn.disabled = false; }
+  });
+  form.addEventListener('click', e => { if (e.target.closest('[data-close]')) bg.remove(); });
+  document.body.appendChild(bg);
+  return form;
+}
+const opts = (pairs, v) => pairs.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
+
+function editBooking(id, preset = {}){
+  const b = id ? S.bookings.find(x => x.id === id) : { roomId: S.rooms[0]?.id, platform: 'direct', checkin: todayStr(), checkout: L.add(todayStr(), 6), ...preset };
+  if (!b) return;
+  const form = sheet(`<h2>${id ? '예약 정보' : '예약 등록'}</h2>
+    <div class="g2"><div class="field"><label for="b-room">방</label><select id="b-room" name="roomId">${opts(S.rooms.map(r => [r.id, r.name]), b.roomId)}</select></div>
+      <div class="field"><label for="b-plat">플랫폼</label><select id="b-plat" name="platform">${opts(PLATS.map(p => [p.id, p.name]), b.platform)}</select></div>
+      <div class="field"><label for="b-ci">체크인</label><input id="b-ci" type="date" name="checkin" value="${b.checkin}"></div>
+      <div class="field"><label for="b-co">체크아웃</label><input id="b-co" type="date" name="checkout" value="${b.checkout}"></div>
+      <div class="field"><label for="b-guest">게스트</label><input id="b-guest" name="guest" value="${esc(b.guest)}" placeholder="이름"></div>
+      <div class="field"><label for="b-phone">연락처</label><input id="b-phone" name="phone" value="${esc(b.phone)}" placeholder="선택" inputmode="tel"></div></div>
+    <div class="field"><label for="b-amt">받는 금액 (원)</label><input id="b-amt" name="amount" inputmode="numeric" value="${b.amount ?? ''}" placeholder="비워 두면 '금액 입력 필요'로 남아요"></div>
+    <div class="hint" id="b-hint"></div>
+    <div class="field"><label for="b-memo">메모</label><textarea id="b-memo" name="memo" style="min-height:70px">${esc(b.memo)}</textarea></div>
+    <div class="hint err bad"></div>
+    <div class="btns">${id ? `<button class="btn danger" value="delete">예약 삭제</button>` : `<button class="btn sec" type="button" data-close>닫기</button>`}<button class="btn" value="save">저장</button></div>`,
+  async (f, act) => {
+    if (act === 'delete'){
+      const keep = { ...b }; delete keep.id;
+      await S.db.collection('trash').doc(id).set({ booking: keep, deletedAt: Date.now(), deletedBy: S.uid });
+      await S.db.collection('bookings').doc(id).delete();
+      logChange(`${roomName(b.roomId)} ${b.guest || ''} ${md(b.checkin)}~${md(b.checkout)} 예약 삭제`);
+      return '예약을 지웠어요. 설정 → 지운 예약에서 되살릴 수 있어요'; }
+    const rec = { roomId: f.get('roomId'), platform: f.get('platform'), checkin: f.get('checkin'), checkout: f.get('checkout'),
+      guest: f.get('guest').trim(), phone: f.get('phone').trim(), amount: toInt(f.get('amount')), memo: f.get('memo').trim() };
+    if (!rec.roomId) throw new Error('설정에서 방을 먼저 넣어 주세요');
+    if (!rec.checkin || !rec.checkout || rec.checkout <= rec.checkin) throw new Error('체크아웃은 체크인보다 뒤여야 해요');
+    const clash = S.bookings.find(x => x.id !== id && x.roomId === rec.roomId && x.checkin < rec.checkout && x.checkout > rec.checkin);
+    if (clash) throw new Error(`${roomName(rec.roomId)}에 겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})`);
+    if (id){ const keep = { ...b }; delete keep.id; await S.db.collection('bookings').doc(id).set({ ...keep, ...rec, updatedAt: Date.now() });
+      logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 수정`); }
+    else { await S.db.collection('bookings').add({ ...rec, createdAt: Date.now(), createdBy: S.uid });
+      logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 등록 (${platName(rec.platform)})`); }
+    return '저장했어요';
+  });
+  const hint = () => {
+    const r = roomById(form.roomId.value), n = L.diff(form.checkin.value || todayStr(), form.checkout.value || todayStr());
+    form.querySelector('#b-hint').textContent = r && n > 0 ? `${n}박 기본 계산 ${won(L.quote(r, n, qo({ platform: form.platform.value, ci: form.checkin.value })).net)} (할인 전, 청소비 제외)` : '';
+  };
+  form.addEventListener('input', hint); hint();
+}
+
+function pickNote(bookingId, stage = ''){
+  const b = S.bookings.find(x => x.id === bookingId);
+  const fits = n => !n.roomId || n.roomId === 'common' || n.roomId === b?.roomId;
+  const list = S.notes.filter(fits).sort((x, y) => (y.stage === stage) - (x.stage === stage));
+  sheet(`<h2>${stage ? stageName(stage) : '보낼 안내문자'}</h2>${b ? `<span class="hint">${esc(b.guest) || '손님'} · ${esc(roomName(b.roomId))} · 빈칸은 이 예약 정보로 채워져요</span>` : ''}
+    ${list.length ? `<div class="card tight" style="padding:0">${list.map(n => `<button type="button" class="list-item" data-copy="${n.id}"><span class="grow"><span class="t">${esc(n.title)}</span><span class="s">${stageName(n.stage)} · ${esc(String(n.body).slice(0, 30))}…</span></span><span class="pill ${n.stage === stage && stage ? 'acc' : ''}" style="${n.stage === stage && stage ? '' : 'background:var(--chip)'}">복사</span></button>`).join('')}</div>` : '<div class="empty">설정 → 안내문자에서 문자를 먼저 만들어 주세요</div>'}
+    ${b && stage ? `<button class="btn sec" type="button" id="mark-sent">문자 없이 보낸 걸로 표시</button>` : ''}
+    <button class="btn sec" type="button" data-close>닫기</button>`, () => {});
+  const mark = async () => { if (b && stage){ try { await S.db.collection('bookings').doc(b.id).update({ msgs: { ...(b.msgs || {}), [stage]: Date.now() } }); } catch {} } };
+  document.getElementById('mark-sent')?.addEventListener('click', async () => { await mark(); document.querySelector('.sheet-bg')?.remove(); toast('보낸 걸로 표시했어요'); });
+  document.querySelectorAll('[data-copy]').forEach(el => el.addEventListener('click', async () => {
+    const n = S.notes.find(x => x.id === el.dataset.copy);
+    const text = b ? fillFor(b, n.body) : n.body;
+    const left = (text.match(/\{(손님|방|입실|퇴실|박수|금액|주소|비번|와이파이|와이파이비번)\}/g) || []);
+    await copy(text, left.length ? `복사했어요. ${[...new Set(left)].join(' ')}는 설정에서 방 정보를 넣어 주세요` : `'${n.title}' 복사했어요`);
+    await mark();
+  }));
+}
+
+let SAMPLE;
+async function pasteBooking(){
+  SAMPLE ??= window.claude?.use ? await window.claude.use('sample') : null;
+  const form = sheet(`<h2>알림 붙여넣어 예약 등록</h2>
+    <span class="hint">삼삼엠투·직방·리브애니웨어 예약 알림 문자나 메일 내용을 통째로 붙여 넣으세요. AI가 방·날짜·손님·금액을 읽어서 예약 칸을 채워 줘요. 저장은 확인한 뒤 직접 눌러요.</span>
+    <div class="field"><label for="p-text">알림 내용</label><textarea id="p-text" name="text" style="min-height:180px" placeholder="예: [삼삼엠투] 예약이 확정되었습니다. 2호 / 12.10(목) ~ 12.17(목) / 김○○ / 결제금액 260,000원"></textarea></div>
+    ${SAMPLE ? '' : '<div class="notice">이 화면에서는 AI 읽기를 쓸 수 없어요. claude.ai에서 열어 주세요.</div>'}
+    <div class="hint err bad"></div>
+    <div class="btns"><button class="btn sec" type="button" data-close>닫기</button><button class="btn" value="read" ${SAMPLE ? '' : 'disabled'}>읽어서 채우기</button></div>`,
+  async (f, act, frm) => {
+    const text = String(f.get('text') || '').trim(); if (!text) throw new Error('알림 내용을 붙여 넣어 주세요');
+    frm.querySelector('.err').textContent = 'AI가 읽는 중이에요… (10~30초)';
+    const today = todayStr();
+    const prompt = `아래는 단기임대 숙소 예약 알림(문자·메일)이다. 예약 정보를 JSON 하나로만 답하라. 설명 금지.
+오늘 날짜: ${today} (연도가 없으면 오늘 이후 가장 가까운 날짜로)
+방 목록(이름): ${JSON.stringify(S.rooms.map(r => r.name))}
+플랫폼 id: 33m2=삼삼엠투, zigbang=직방, liveanywhere=리브애니웨어, jaritalk=자리톡, direct=직거래
+형식: {"room":"방 목록 중 하나 또는 null","platform":"id 또는 null","checkin":"YYYY-MM-DD","checkout":"YYYY-MM-DD","guest":"이름 또는 빈칸","phone":"전화 또는 빈칸","amount":숫자 또는 null,"cancel":취소 알림이면 true}
+알림:
+"""
+${text.slice(0, 4000)}
+"""`;
+    let j;
+    try { j = await SAMPLE.json(prompt, { modelTier: 'quick' }); }
+    catch (e) { if (e && e.code === 'not_granted') throw new Error('AI 사용을 허락해야 읽을 수 있어요'); throw new Error('읽지 못했어요. 내용을 확인하고 다시 눌러 주세요'); }
+    const room = S.rooms.find(r => r.name === j.room);
+    if (j.cancel){
+      const hit = S.bookings.find(b => b.checkin === j.checkin && (!room || b.roomId === room.id));
+      frm.closest('.sheet-bg').remove();
+      if (hit){ toast('취소 알림이에요. 해당 예약을 열었어요'); editBooking(hit.id); } else toast('취소 알림인데 맞는 예약을 못 찾았어요');
+      return false;
+    }
+    frm.closest('.sheet-bg').remove();
+    editBooking(null, { roomId: room?.id || S.rooms[0]?.id, platform: PLATS.some(p => p.id === j.platform) ? j.platform : 'direct',
+      checkin: /^\d{4}-\d{2}-\d{2}$/.test(j.checkin || '') ? j.checkin : today, checkout: /^\d{4}-\d{2}-\d{2}$/.test(j.checkout || '') ? j.checkout : L.add(today, 6),
+      guest: String(j.guest || ''), phone: String(j.phone || ''), amount: Number.isFinite(Number(j.amount)) && j.amount !== null ? Math.round(Number(j.amount)) : null });
+    toast(room ? 'AI가 채웠어요. 확인하고 저장해 주세요' : '방을 못 찾았어요. 방을 골라 주세요');
+    return false;
+  });
+}
+
+function editCleanMemo(id){
+  const c = S.cleanings.find(x => x.id === id); if (!c) return;
+  sheet(`<h2>${esc(c.roomName)} 청소 메모</h2>
+    <div class="field"><label for="c-memo">메모</label><textarea id="c-memo" name="memo" placeholder="예: 샤워기 물이 약해요, 휴지 2개 남음">${esc(c.memo)}</textarea></div>
+    <div class="hint err bad"></div>
+    <div class="btns"><button class="btn sec" type="button" data-close>닫기</button><button class="btn" value="save">저장</button></div>`,
+  async f => { await S.db.collection('cleanings').doc(id).update({ memo: String(f.get('memo')).trim().slice(0, 1000) }); return '메모를 남겼어요'; });
+}
+async function restoreBooking(id){
+  const t = S.trash.find(x => x.id === id); if (!t || !t.booking) return;
+  const b = t.booking;
+  const clash = S.bookings.find(x => x.roomId === b.roomId && x.checkin < b.checkout && x.checkout > b.checkin);
+  if (clash){ toast(`그 날짜에 다른 예약이 있어서 되살릴 수 없어요 (${md(clash.checkin)}~${md(clash.checkout)})`); return; }
+  try { await S.db.collection('bookings').doc(id).set(b); await S.db.collection('trash').doc(id).delete();
+    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); toast('예약을 되살렸어요'); }
+  catch { toast('되살리지 못했어요. 다시 눌러 주세요'); }
+}
+let DL;
+async function exportCsv(){
+  DL ??= window.claude?.use ? await window.claude.use('downloads') : null;
+  if (!DL) DL = { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); } };
+  const ym = S.ym, [m1, m2] = L.monthRange(ym), F = fees();
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [['구분','방','플랫폼','손님','입실','퇴실','전체 박수','이 달 박수','결제 금액','이 달 매출','수수료율(%)','이 달 수수료'].map(q).join(',')];
+  for (const b of S.bookings){
+    const k = L.overlap(b.checkin, b.checkout, m1, m2); if (!k) continue;
+    const n = L.diff(b.checkin, b.checkout), amt = Number(b.amount) || 0, share = Math.round(amt * k / n), fr = Number(F[b.platform]) || 0;
+    rows.push(['예약', roomName(b.roomId), platName(b.platform), b.guest, b.checkin, b.checkout, n, k, b.amount ?? '금액 없음', share, fr, Math.round(share * fr / 100)].map(q).join(','));
+  }
+  for (const f of S.fixed) rows.push(['고정비', '', '', f.label, '', '', '', '', '', -Number(f.amount || 0), '', ''].map(q).join(','));
+  for (const x of (S.months[ym] || [])) rows.push(['지출', x.roomId ? roomName(x.roomId) : '공통', '', `${x.category} ${x.memo || ''}`.trim(), '', '', '', '', '', -Number(x.amount || 0), '', ''].map(q).join(','));
+  const m = monthCalc(ym);
+  rows.push('', ['합계', '', '', '', '', '', '', m.nights, '', Math.round(m.gross), '', Math.round(m.fee)].map(q).join(','), ['순수익', '', '', '', '', '', '', '', '', Math.round(m.profit), '', ''].map(q).join(','));
+  try { await DL.save({ filename: `방장부_${ym}_세무자료.csv`, data: '\ufeff' + rows.join('\r\n') }); }
+  catch (e) { if (!e || e.code !== 'cancelled') toast('파일을 만들지 못했어요'); }
+}
+
+function editExpense(itemId, category = ''){
+  const ym = S.ym || todayStr().slice(0,7), items = S.months[ym] || [];
+  const x = itemId ? items.find(i => i.id === itemId) : { category: category || '관리비', amount: '', roomId: '', memo: '' };
+  const cats = ['관리비','전기','가스','수도','인터넷','비품','수리','청소','기타'];
+  sheet(`<h2>${+ym.slice(5)}월 지출 ${itemId ? '고치기' : '넣기'}</h2>
+    <div class="g2"><div class="field"><label for="e-cat">분류</label><select id="e-cat" name="category">${opts(cats.map(c => [c, c]), x.category)}</select></div>
+      <div class="field"><label for="e-amt">금액 (원)</label><input id="e-amt" name="amount" inputmode="numeric" value="${x.amount}"></div></div>
+    <div class="field"><label for="e-room">방</label><select id="e-room" name="roomId">${opts([['', '전체 (공통)'], ...S.rooms.map(r => [r.id, r.name])], x.roomId)}</select></div>
+    <div class="field"><label for="e-memo">메모</label><input id="e-memo" name="memo" value="${esc(x.memo)}"></div>
+    <div class="hint err bad"></div>
+    <div class="btns">${itemId ? `<button class="btn danger" value="delete">지우기</button>` : `<button class="btn sec" type="button" data-close>닫기</button>`}<button class="btn" value="save">저장</button></div>`,
+  async (f, act) => {
+    let next = items.filter(i => i.id !== itemId);
+    if (act !== 'delete'){
+      const amount = toInt(f.get('amount')); if (amount === null || amount < 0) throw new Error('금액을 숫자로 넣어 주세요');
+      next = [...next, { id: itemId || `e${Date.now().toString(36)}`, category: f.get('category'), amount, roomId: f.get('roomId'), memo: f.get('memo').trim() }];
+    }
+    await S.db.collection('months').doc(ym).set({ items: next });
+    return act === 'delete' ? '지웠어요' : '저장했어요';
+  });
+}
+
+function openSettings(){
+  const f = fees(), partners = S.app.partners || [];
+  const roomBlock = r => `<details class="box"><summary>${esc(r.name)} ${!r.rent ? '<span class="pill warn">요금 입력 필요</span>' : `<span class="s">주 ${(Number(r.rent) + Number(r.mgmt || 0)).toLocaleString('ko-KR')}원</span>`}</summary>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="g3">${[['name','이름'],['rent','주 임대료'],['mgmt','주 관리비'],['cleaning','청소비 1회'],['deposit','보증금'],['extra','인원 추가 1명·주']].map(([k, l]) =>
+        `<div class="field"><label for="r-${r.id}-${k}">${l}</label><input id="r-${r.id}-${k}" name="r:${r.id}:${k}" value="${esc(r[k] ?? '')}" ${k === 'name' ? '' : 'inputmode="numeric"'} ${k === 'minRent' ? 'placeholder="할인 바닥"' : ''}></div>`).join('')}</div>
+      <span class="s">안내문자에 자동으로 들어갈 정보</span>
+      <div class="g2">${[['address','주소','{주소}'],['doorCode','현관 비밀번호','{비번}'],['wifi','와이파이 이름','{와이파이}'],['wifiPw','와이파이 비밀번호','{와이파이비번}']].map(([k, l, v]) =>
+        `<div class="field"><label for="r-${r.id}-${k}">${l} <span style="opacity:.7">${v}</span></label><input id="r-${r.id}-${k}" name="r:${r.id}:${k}" value="${esc(r[k] ?? '')}"></div>`).join('')}</div>
+      <div class="field"><label for="r-${r.id}-packing">이 방 청소 갈 때 챙길 것 (한 줄에 하나)</label><textarea id="r-${r.id}-packing" name="r:${r.id}:packing" style="min-height:60px" placeholder="예: 402호 열쇠&#10;화장지 2롤">${esc(r.packing || '')}</textarea></div>
+      <span class="s">플랫폼마다 다르면 넣어 주세요 (비우면 위 기본 요금)</span>
+      ${PLATS.map(p => `<div class="g3" style="align-items:end"><span class="t" style="font-size:14px;padding-bottom:12px">${p.name}</span>
+        <div class="field"><label for="rr-${r.id}-${p.id}-rent">주 임대료</label><input id="rr-${r.id}-${p.id}-rent" name="rr:${r.id}:${p.id}:rent" inputmode="numeric" value="${esc(r.rates?.[p.id]?.rent ?? '')}"></div>
+        <div class="field"><label for="rr-${r.id}-${p.id}-mgmt">주 관리비</label><input id="rr-${r.id}-${p.id}-mgmt" name="rr:${r.id}:${p.id}:mgmt" inputmode="numeric" value="${esc(r.rates?.[p.id]?.mgmt ?? '')}"></div></div>`).join('')}
+    </div></details>`;
+  const form = sheet(`<div class="row" style="justify-content:space-between"><h2>설정</h2><button class="chip" type="button" data-close>닫기</button></div>
+    <div class="sec-h">방 요금</div>${S.rooms.map(roomBlock).join('')}
+    <button class="btn sec" type="button" id="add-room">＋ 방 추가</button>
+    <div class="sec-h">플랫폼 수수료 (%)</div>
+    <div class="g3">${PLATS.map(p => `<div class="field"><label for="fee-${p.id}">${p.name}</label><input id="fee-${p.id}" name="fee:${p.id}" inputmode="decimal" value="${esc(f[p.id] ?? '')}" placeholder="0"></div>`).join('')}</div>
+    <span class="hint">각 플랫폼 정산서에 적힌 호스트 수수료율을 넣어 주세요</span>
+    <div class="sec-h">자동 요금 조정 (임대료에만 적용)</div>
+    <div class="g2">
+      <div class="field"><label for="wk-pct">주말(금·토 밤) %</label><input id="wk-pct" name="weekendPct" inputmode="decimal" value="${esc(S.app.weekendPct ?? '')}" placeholder="0"></div>
+      <div class="field"><label for="hol-pct">공휴일 전날 밤 %</label><input id="hol-pct" name="holidayPct" inputmode="decimal" value="${esc(S.app.holidayPct ?? '')}" placeholder="0"></div>
+      <div class="field" hidden><label for="busy-at">방이 몇 개 이상 차면</label><input id="busy-at" name="busyAt" inputmode="numeric" value="${esc(S.app.busyAt ?? '')}" placeholder="예: 4"></div>
+      <div class="field" hidden><label for="busy-pct">그날 밤 %</label><input id="busy-pct" name="busyPct" inputmode="decimal" value="${esc(S.app.busyPct ?? '')}" placeholder="예: 10"></div>
+    </div>
+    <span class="hint">공휴일은 한국천문연구원 달력 기준(대체공휴일 포함)으로 2027년 말까지 들어 있어요.</span>
+    <div id="season-list" style="display:flex;flex-direction:column;gap:8px">${(S.app.seasons || []).map(seasonRow).join('')}</div>
+    <button class="btn sec" type="button" id="add-season">＋ 기간 요금 추가 (성수기·연휴 등)</button>
+    <span class="hint">예: 12/24~12/31 +20% · 비수기 1/6~2/28 −10%</span>
+    <div class="sec-h">청소 갈 때 챙길 것 (모든 방 공통)</div>
+    <div class="field"><label for="packing">한 줄에 하나씩</label><textarea id="packing" name="packing" style="min-height:90px" placeholder="예: 수건 세트&#10;쓰레기봉투 20L&#10;욕실 세제">${esc(S.app.packing || '')}</textarea></div>
+    <span class="hint">방마다 다른 건 위 방 요금 칸 안에 따로 적을 수 있어요</span>
+    <div class="sec-h">매달 나가는 돈 (월세·인터넷 등)</div>
+    <div id="fixed-list" style="display:flex;flex-direction:column;gap:8px">${S.fixed.map(x => fixedRow(x)).join('')}</div>
+    <button class="btn sec" type="button" id="add-fixed">＋ 고정비 추가</button>
+    <div class="sec-h" hidden>동업자 지분</div>
+    <div id="partner-list" hidden style="display:flex;flex-direction:column;gap:8px">${partners.map(p => partnerRow(p)).join('')}</div>
+    <button class="btn sec" type="button" id="add-partner" hidden>＋ 동업자 추가</button>
+    <div class="sec-h" hidden>청소 담당 이름</div>
+    <div class="field" hidden><label for="cleaners">쉼표로 구분</label><input id="cleaners" name="cleaners" value="${esc((S.app.cleaners || []).join(', '))}" placeholder="예: 이모님, 사장님"></div>
+    <div class="sec-h">안내문자</div>
+    <div class="card tight" style="padding:0;background:var(--chip);border-radius:16px">${S.notes.map(n => `<button type="button" class="list-item" data-note="${n.id}" style="padding:12px 14px"><span class="grow"><span class="t">${esc(n.title)}</span><span class="s">${stageName(n.stage)} · ${n.roomId && n.roomId !== 'common' ? esc(roomName(n.roomId)) : '공통'}</span></span><span class="chev">›</span></button>`).join('')}</div>
+    <button class="btn sec" type="button" data-note="">＋ 안내문자 추가</button>
+    <details class="box"><summary>지운 예약 ${S.trash.length ? `<span class="s">${S.trash.length}건</span>` : ''}</summary>
+      ${S.trash.length ? S.trash.slice(0, 30).map(t => { const b = t.booking || {}; return `<div class="row" style="justify-content:space-between;padding:6px 0"><span class="grow"><span class="t" style="font-size:14px">${esc(roomName(b.roomId))} ${esc(b.guest)}</span><span class="s">${b.checkin ? `${md(b.checkin)}~${md(b.checkout)}` : ''} · ${platName(b.platform)}</span></span><button type="button" class="chip" data-act="restore:${t.id}">되살리기</button></div>`; }).join('') : '<div class="empty">지운 예약이 없어요</div>'}
+    </details>
+    <details class="box" hidden><summary>변경 기록</summary>
+      ${S.logs.length ? S.logs.slice(0, 40).map(l => { const d = new Date(l.at); return `<div class="s" style="padding:4px 0"><b style="color:var(--ink)">${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</b> ${esc(l.text)}</div>`; }).join('') : '<div class="empty">아직 기록이 없어요</div>'}
+    </details>
+    <div class="hint err bad"></div>
+    <button class="btn" value="save">설정 저장</button>
+    <button class="btn sec" type="button" onclick="SB.signOut()">이 폰에서 잠그기 (로그아웃)</button>`,
+  async (fd) => {
+    const batch = [];
+    for (const r of S.rooms){
+      const rec = { ...r }; delete rec.id;
+      rec.name = String(fd.get(`r:${r.id}:name`) || r.name).trim() || r.name;
+      for (const k of ['rent','mgmt','cleaning','deposit','extra','minRent']) rec[k] = toInt(fd.get(`r:${r.id}:${k}`)) ?? (k === 'minRent' ? (Number(r.minRent) || 0) : 0);
+      for (const k of ['address','doorCode','wifi','wifiPw','packing']) rec[k] = String(fd.get(`r:${r.id}:${k}`) ?? '').trim();
+      const rates = {};
+      for (const p of PLATS){ const rent = toInt(fd.get(`rr:${r.id}:${p.id}:rent`)), mgmt = toInt(fd.get(`rr:${r.id}:${p.id}:mgmt`));
+        if (rent !== null || mgmt !== null) rates[p.id] = { ...(rent !== null ? { rent } : {}), ...(mgmt !== null ? { mgmt } : {}) }; }
+      rec.rates = rates;
+      batch.push(S.db.collection('rooms').doc(r.id).set(rec));
+    }
+    const feesNew = Object.fromEntries(PLATS.map(p => [p.id, Number(fd.get(`fee:${p.id}`)) || 0]));
+    const ps = [...form.querySelectorAll('#partner-list .prow')].map(el => ({ name: el.querySelector('[data-k=name]').value.trim(), share: Number(el.querySelector('[data-k=share]').value) || 0 })).filter(p => p.name);
+    const fx = [...form.querySelectorAll('#fixed-list .frow')].map((el, i) => ({ id: el.dataset.id || `f${i}${Date.now().toString(36)}`, label: el.querySelector('[data-k=label]').value.trim(), amount: toInt(el.querySelector('[data-k=amount]').value) || 0 })).filter(x => x.label);
+    const seasons = [...form.querySelectorAll('#season-list .srow')].map(el => ({ label: el.querySelector('[data-k=label]').value.trim(), from: el.querySelector('[data-k=from]').value, to: el.querySelector('[data-k=to]').value, pct: Number(el.querySelector('[data-k=pct]').value) || 0 }))
+      .filter(x => x.from && x.to && x.pct);
+    if (seasons.some(x => x.to < x.from)) throw new Error('기간 요금의 끝 날짜가 시작 날짜보다 앞이에요');
+    const cleaners = String(fd.get('cleaners') || '').split(',').map(x => x.trim()).filter(Boolean);
+    const appRec = { ...S.app, cleaners, fees: feesNew, partners: ps, weekendPct: Number(fd.get('weekendPct')) || 0, holidayPct: Number(fd.get('holidayPct')) || 0,
+      busyAt: toInt(fd.get('busyAt')) || 0, busyPct: Number(fd.get('busyPct')) || 0, seasons, packing: String(fd.get('packing') || '').trim() }; delete appRec.id;
+    batch.push(S.db.collection('settings').doc('app').set(appRec));
+    batch.push(S.db.collection('settings').doc('fixed').set({ items: fx }));
+    await Promise.all(batch);
+    return '설정을 저장했어요';
+  });
+  form.querySelector('#add-fixed').addEventListener('click', () => form.querySelector('#fixed-list').insertAdjacentHTML('beforeend', fixedRow({})));
+  form.querySelector('#add-partner').addEventListener('click', () => form.querySelector('#partner-list').insertAdjacentHTML('beforeend', partnerRow({})));
+  form.querySelector('#add-season').addEventListener('click', () => form.querySelector('#season-list').insertAdjacentHTML('beforeend', seasonRow({})));
+  form.addEventListener('click', e => { const del = e.target.closest('[data-del]'); if (del) del.closest('.frow,.prow,.srow').remove(); });
+  form.querySelector('#add-room').addEventListener('click', async () => {
+    const n = S.rooms.length + 1; const id = `r${Date.now().toString(36)}`;
+    await S.db.collection('rooms').doc(id).set({ name: `${n}호`, order: n, rent: 0, mgmt: 0, cleaning: 0, deposit: 0, extra: 0, rates: {} });
+    form.closest('.sheet-bg').remove(); toast(`${n}호를 추가했어요. 요금을 넣어 주세요`); setTimeout(openSettings, 300);
+  });
+  form.querySelectorAll('[data-note]').forEach(el => el.addEventListener('click', () => { form.closest('.sheet-bg').remove(); editNote(el.dataset.note); }));
+}
+const fixedRow = x => `<div class="frow g3" data-id="${esc(x.id || '')}" style="grid-template-columns:1fr 1fr auto;align-items:end">
+  <div class="field"><label>항목</label><input data-k="label" value="${esc(x.label || '')}" placeholder="예: 월세 5실"></div>
+  <div class="field"><label>금액 (원)</label><input data-k="amount" inputmode="numeric" value="${esc(x.amount ?? '')}"></div>
+  <button type="button" class="chip" data-del style="margin-bottom:6px" aria-label="지우기">✕</button></div>`;
+const seasonRow = x => `<div class="srow" style="display:grid;grid-template-columns:1fr 1fr 64px auto;gap:6px;align-items:end">
+  <div class="field" style="grid-column:1/-1"><label>이름</label><input data-k="label" value="${esc(x.label || '')}" placeholder="예: 연말 성수기"></div>
+  <div class="field"><label>시작</label><input type="date" data-k="from" value="${esc(x.from || '')}"></div>
+  <div class="field"><label>끝</label><input type="date" data-k="to" value="${esc(x.to || '')}"></div>
+  <div class="field"><label>%</label><input data-k="pct" inputmode="decimal" value="${esc(x.pct ?? '')}" placeholder="+20"></div>
+  <button type="button" class="chip" data-del style="margin-bottom:6px" aria-label="지우기">✕</button></div>`;
+const partnerRow = p =>`<div class="prow g3" style="grid-template-columns:1fr 1fr auto;align-items:end">
+  <div class="field"><label>이름</label><input data-k="name" value="${esc(p.name || '')}"></div>
+  <div class="field"><label>지분 %</label><input data-k="share" inputmode="decimal" value="${esc(p.share ?? '')}"></div>
+  <button type="button" class="chip" data-del style="margin-bottom:6px" aria-label="지우기">✕</button></div>`;
+
+function editNote(id){
+  const n = id ? S.notes.find(x => x.id === id) : { title: '', body: '', roomId: 'common' };
+  sheet(`<h2>안내문자 ${id ? '고치기' : '추가'}</h2>
+    <div class="field"><label for="n-title">제목</label><input id="n-title" name="title" value="${esc(n.title)}" placeholder="예: 입실 안내, 와이파이"></div>
+    <div class="g2"><div class="field"><label for="n-room">어느 방</label><select id="n-room" name="roomId">${opts([['common','공통'], ...S.rooms.map(r => [r.id, r.name])], n.roomId)}</select></div>
+      <div class="field"><label for="n-stage">언제 보내는 문자</label><select id="n-stage" name="stage">${opts(STAGES, n.stage || '')}</select></div></div>
+    <div class="field"><label for="n-body">내용</label><textarea id="n-body" name="body" style="min-height:200px">${esc(n.body)}</textarea></div>
+    <span class="hint">이렇게 쓰면 자동으로 채워져요: {손님} {방} {입실} {퇴실} {박수} {금액} {주소} {비번} {와이파이} {와이파이비번}<br>시점을 정해 두면 그날 '오늘' 화면에 보낼 차례로 떠요.</span>
+    <div class="hint err bad"></div>
+    <div class="btns">${id ? `<button class="btn danger" value="delete">지우기</button>` : `<button class="btn sec" type="button" data-close>닫기</button>`}<button class="btn" value="save">저장</button></div>`,
+  async (f, act) => {
+    if (act === 'delete'){ await S.db.collection('notes').doc(id).delete(); return '지웠어요'; }
+    const rec = { title: f.get('title').trim(), body: f.get('body'), roomId: f.get('roomId'), stage: f.get('stage'), order: n.order ?? S.notes.length };
+    if (!rec.title) throw new Error('제목을 넣어 주세요');
+    if (id) await S.db.collection('notes').doc(id).set(rec); else await S.db.collection('notes').add(rec);
+    return '저장했어요';
+  });
+}
+
+async function copy(text, msg = '복사했어요'){
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch {
+    sheet(`<h2>길게 눌러 복사하세요</h2><div class="field"><textarea readonly id="copy-box" style="min-height:240px">${esc(text)}</textarea></div><button class="btn sec" type="button" data-close>닫기</button>`, () => {});
+    const box = document.getElementById('copy-box'); box.focus(); box.select();
+  }
+}
+
+/* ───── 동작 ───── */
+document.addEventListener('click', async e => {
+  if (DRAG.justDragged){ e.preventDefault(); return; }
+  const go = e.target.closest('[data-go]');
+  if (go){ S.tab = go.dataset.go; store.set('tab', S.tab); render(); window.scrollTo(0, 0); return; }
+  const day = e.target.closest('[data-day]');
+  if (day){ S.selDay = day.dataset.day; render(); return; }
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const [act, a, b] = el.dataset.act.split(':');
+  const q = S.q, n = L.diff(q.ci, q.co);
+  switch (act){
+    case 'settings': return openSettings();
+    case 'go': S.tab = a; store.set('tab', a); render(); window.scrollTo(0, 0); return;
+    case 'booking': return editBooking(a === 'new' ? null : a);
+    case 'notes': return pickNote(a, b || '');
+    case 'paste': return pasteBooking();
+    case 'expense': if (S.tab !== 'money') S.ym = todayStr().slice(0,7); return editExpense(null, a);
+    case 'expense-edit': return editExpense(a);
+    case 'calmode': S.calMode = a; store.set('calMode', a); render(); return;
+    case 'calym': S.calYm = a === '0' ? todayStr().slice(0,7) : L.shiftMonth(S.calYm, Number(a)); render(); return;
+    case 'week': S.weekStart = a === '0' ? weekStartOf(todayStr()) : L.add(S.weekStart, 7 * Number(a)); if (a === '0') S.selDay = todayStr(); else S.selDay = S.weekStart; render(); return;
+    case 'quoteFrom': q.ci = a; q.co = L.add(a, Math.max(1, n > 0 ? n : 6)); S.tab = 'quote'; render(); window.scrollTo(0, 0); return;
+    case 'preset': { if (a === 'm'){ const [y, mo, d] = q.ci.split('-').map(Number); q.co = L.fromT(Date.UTC(y, mo, d)); } else q.co = L.add(q.ci, Number(a)); render(); return; }
+    case 'nudge': { const nn = Math.max(1, n + Number(a)); q.co = L.add(q.ci, nn); render(); return; }
+    case 'mode': q.mode = q.mode === 'week' ? 'day' : 'week'; store.set('mode', q.mode); render(); return;
+    case 'clean': q.clean = !q.clean; render(); return;
+    case 'extra': q.extra = (q.extra + 1) % 3; render(); return;
+    case 'slide': { const r = document.querySelector('.rail'), c = r?.children[Number(a)]; c?.scrollIntoView({ behavior: 'smooth', inline: 'start', block: 'nearest' }); return; }
+    case 'copyq': { const r = roomById(a); if (r && n > 0) copy(quoteText(r, L.quote(r, n, qo(q))), `${r.name} 안내문을 복사했어요`); return; }
+    case 'bookq': { const r = roomById(a); if (!r || n <= 0) return; editBooking(null, { roomId: r.id, platform: q.platform, checkin: q.ci, checkout: q.co, amount: L.quote(r, n, qo(q)).net }); return; }
+    case 'pickclean': S.cleanSel = a; render(); window.scrollTo(0, 0); return;
+    case 'cleanmemo': return editCleanMemo(a);
+    case 'csv': return exportCsv();
+    case 'restore': return restoreBooking(a);
+    case 'step': {
+      const c = S.cleanings.find(x => x.id === a); if (!c) return;
+      const i = Number(b); let steps = Array.isArray(c.steps) ? [...c.steps] : [];
+      if (c.done){ steps = STEPS.map((_, k) => k).filter(k => k !== i); }
+      else steps = steps.includes(i) ? steps.filter(k => k !== i) : [...steps, i];
+      const done = steps.length === STEPS.length;
+      try { await S.db.collection('cleanings').doc(a).update({ steps, done, doneBy: done ? S.uid : null, doneAt: done ? Date.now() : null }); if (done) toast(`${c.roomName} 청소 완료!`); }
+      catch { toast('저장하지 못했어요. 다시 눌러 주세요'); }
+      return;
+    }
+    case 'month': S.ym = L.shiftMonth(S.ym, Number(a)); render(); return;
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'search'){ S.search = e.target.value; const box = document.getElementById('search-res'); if (box) box.innerHTML = searchResults(); }
+});
+document.addEventListener('change', e => {
+  const q = S.q;
+  if (e.target.id === 'q-ci'){ const n = L.diff(q.ci, q.co); q.ci = e.target.value || q.ci; if (q.co <= q.ci) q.co = L.add(q.ci, n > 0 ? n : 6); render(); }
+  if (e.target.id === 'q-co'){ q.co = e.target.value || q.co; render(); }
+  if (e.target.id === 'q-plat'){ q.platform = e.target.value; render(); }
+  if (e.target.dataset && e.target.dataset.cleanAssign){ S.db.collection('cleanings').doc(e.target.dataset.cleanAssign).update({ assignee: e.target.value }).then(() => toast('담당을 정했어요')).catch(() => toast('저장하지 못했어요')); }
+  if (e.target.id === 'q-pct'){ q.pct = Math.min(100, Math.max(0, Number(e.target.value) || 0)); render(); }
+});
+document.addEventListener('scroll', e => {
+  if (!e.target.classList || !e.target.classList.contains('rail')) return;
+  const r = e.target, w = r.children[0]?.offsetWidth + 12 || 1, i = Math.round(r.scrollLeft / w);
+  document.querySelectorAll('.pager button').forEach((b, k) => b.setAttribute('aria-current', String(k === i)));
+}, true);
+document.addEventListener('keydown', e => {
+  const r = document.querySelector('.rail'); if (!r || document.activeElement !== r) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); r.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * (r.children[0]?.offsetWidth + 12), behavior: 'smooth' }); }
+});
+
+/* 화면이 바뀌면 다시 그림 (데이터 변경은 관찰자가 render 호출) */
+const _r = render; let rT; render = function(){ clearTimeout(rT); rT = setTimeout(() => { if (document.querySelector('.sheet-bg') || DRAG.on || document.activeElement?.id === 'search') { rT = setTimeout(() => render(), 400); return; } _r(); setPager(); }, 0); };
+function setPager(){ const p = document.querySelectorAll('.pager button'); p.forEach((b, k) => b.setAttribute('aria-current', String(k === 0))); const r = document.querySelector('.rail'); if (r) r.dispatchEvent(new Event('scroll')); }
+boot();
+</script>
+</body></html>
