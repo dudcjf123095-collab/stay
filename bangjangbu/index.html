@@ -84,7 +84,7 @@ nav.tabs button[aria-current="page"]{color:var(--ink)}
 
 /* 달력 */
 .weekbar{display:flex;justify-content:space-between;align-items:center}
-.wk{display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr));gap:4px;text-align:center;align-items:center;justify-items:center}
+.wk{display:grid;grid-template-columns:42px repeat(7,minmax(0,1fr));gap:4px;text-align:center;align-items:center;justify-items:center}
 .day{border:0;background:none;display:flex;flex-direction:column;gap:4px;padding:9px 0;width:100%;border-radius:16px;font-size:12px;color:var(--sub)}
 .day b{font-size:17px;color:var(--ink)}
 .day.we b{color:var(--bad)}
@@ -92,7 +92,7 @@ nav.tabs button[aria-current="page"]{color:var(--ink)}
 .day[aria-pressed="true"] b{color:var(--card)}
 .day.today:not([aria-pressed="true"]) b{color:var(--accent)}
 .dots{background:var(--chip);border-radius:22px;padding:14px 8px;display:flex;flex-direction:column;gap:10px}
-.rn{font-size:12px;font-weight:800;justify-self:start;padding-left:4px}
+.rn{font-size:12px;font-weight:800;justify-self:start;padding-left:2px}
 .dot{width:22px;height:22px;border-radius:50%;background:var(--empty);border:0;padding:0}
 .dot[data-bid]{touch-action:pan-y;cursor:grab;transition:transform .05s}
 .dot.last{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--faint)}
@@ -167,7 +167,9 @@ details.box .field input,details.box .field select{background:var(--card)}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 .mg{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
 .mg-row{display:flex;align-items:center;min-height:40px}
-.mg-rn{position:sticky;left:0;z-index:2;flex:0 0 44px;background:var(--card);font-size:13px;font-weight:700;color:var(--sub);padding-right:6px}
+.rph{display:flex;align-items:center;justify-content:center;height:34px;border-radius:8px;background:var(--line) center/cover no-repeat;box-shadow:inset 0 0 0 100px rgba(0,0,0,.32);color:#fff;font-style:normal;font-weight:800;font-size:12px;text-shadow:0 1px 3px rgba(0,0,0,.85);letter-spacing:-.2px}
+.rn .rph{width:40px;height:30px}
+.mg-rn{position:sticky;left:0;z-index:2;flex:0 0 48px;background:var(--card);font-size:13px;font-weight:700;color:var(--sub);padding-right:6px}
 .mg-track{position:relative;height:34px;flex:0 0 auto}
 .mg-head .mg-track{height:auto}
 .mg-d{width:34px;flex:0 0 34px;text-align:center;display:flex;flex-direction:column;font-size:10px;color:var(--sub);line-height:1.2}
@@ -588,6 +590,7 @@ function nowStaying(){
       <span class="grow"><span class="t">${esc(b.guest) || '이름 없음'} <span class="s" style="font-weight:600;color:${pc(b.platform)}">${platName(b.platform)}</span></span><span class="s">${mdw(b.checkin)} ~ ${mdw(b.checkout)} 퇴실 · ${L.diff(t, b.checkout)}박 남음</span></span><span class="chev">›</span></button>`
     : `<div class="list-item"><span class="badge">${esc(String(r.name).replace('호',''))}</span><span class="grow"><span class="t" style="color:var(--sub)">빈방</span><span class="s">${nx ? `다음 입실 ${mdw(nx.checkin)} · ${esc(nx.guest) || platName(nx.platform)}` : '다음 예약 없음'}</span></span></div>`; }).join('')}</div>`;
 }
+const rlabel = r => r.photo ? `<i class="rph" style="background-image:url('${esc(r.photo)}')">${esc(r.name)}</i>` : esc(r.name);
 function vMonth(){
   const ym = S.calYm, [m1, m2] = L.monthRange(ym), t = todayStr();
   const n = L.diff(m1, m2), days = Array.from({ length: n }, (_, i) => L.add(m1, i));
@@ -598,7 +601,7 @@ function vMonth(){
       const s0 = b.checkin < m1 ? m1 : b.checkin, e0 = b.checkout > m2 ? m2 : b.checkout;
       const left = L.diff(m1, s0) * W + (b.checkin < m1 ? 0 : W / 2), right = L.diff(m1, e0) * W + (b.checkout > m2 ? 0 : W / 2);
       return `<button class="mg-bar" data-act="booking:${b.id}" style="left:${left}px;width:${Math.max(18, right - left - 2)}px;background:${pc(b.platform)}" title="${esc(b.guest)} ${platName(b.platform)} ${md(b.checkin)}~${md(b.checkout)}">${esc(b.guest) || platName(b.platform)} · ${platName(b.platform)}</button>`; }).join('');
-    return `<div class="mg-row"><span class="mg-rn">${esc(r.name)}</span><div class="mg-track" style="width:${n * W}px">${days.map((d, i) => `<span class="mg-c ${L.dow(d) === 0 || L.dow(d) === 6 ? 'we' : ''} ${d === t ? 'today' : ''}" style="left:${i * W}px;width:${W}px"></span>`).join('')}${bars}</div></div>`; }).join('');
+    return `<div class="mg-row"><span class="mg-rn">${rlabel(r)}</span><div class="mg-track" style="width:${n * W}px">${days.map((d, i) => `<span class="mg-c ${L.dow(d) === 0 || L.dow(d) === 6 ? 'we' : ''} ${d === t ? 'today' : ''}" style="left:${i * W}px;width:${W}px"></span>`).join('')}${bars}</div></div>`; }).join('');
   const m = monthCalc(ym);
   return `<div class="weekbar"><h1 style="margin:0;font-size:22px">${+ym.slice(0,4)}년 ${+ym.slice(5)}월</h1>
       <span class="monthbar"><button data-act="calym:-1" aria-label="지난달">‹</button><button data-act="calym:0" style="width:auto;padding:0 12px;font-size:14px;font-weight:600;color:var(--accent)">이번 달</button><button data-act="calym:1" aria-label="다음 달">›</button></span></div>
@@ -623,7 +626,7 @@ function vWeek(modeBar){
   const t = todayStr(), days = Array.from({ length: 7 }, (_, i) => L.add(S.weekStart, i));
   const head = days.map(d => { const w = L.dow(d);
     return `<button class="day ${w === 0 || w === 6 ? 'we' : ''} ${d === t ? 'today' : ''}" data-day="${d}" aria-pressed="${d === S.selDay}"><span>${DOW[w]}</span><b>${+d.slice(8)}</b></button>`; }).join('');
-  const rows = S.rooms.map(r => `<span class="rn">${esc(r.name)}</span>${days.map(d => { const b = occupant(r.id, d);
+  const rows = S.rooms.map(r => `<span class="rn">${rlabel(r)}</span>${days.map(d => { const b = occupant(r.id, d);
     return b ? `<button class="dot ${d === L.add(b.checkout, -1) ? 'last' : ''}" style="background:${pc(b.platform)}" data-act="booking:${b.id}" data-bid="${b.id}" data-day="${d}" aria-label="${esc(r.name)} ${mdw(d)} ${platName(b.platform)}"></button>` : `<span class="dot" aria-label="${esc(r.name)} ${mdw(d)} 빈방"></span>`; }).join('')}`).join('');
   const frees = days.map(d => { const f = S.rooms.filter(r => !occupant(r.id, d)).length; return `<span class="free ${f >= 3 ? 'many' : ''}">${f}</span>`; }).join('');
   const sd = S.selDay, evs = [];
