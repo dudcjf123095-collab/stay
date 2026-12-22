@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#f2f4f6" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#101114" media="(prefers-color-scheme: dark)">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="manifest.json">
 <title>경찰 1차 예상문제</title>
-<meta name="claude:search" content="경찰 공채 2027년 1차 대비 경찰학·헌법·형사법 예상문제 100문항(경찰학 40·헌법 20·형사법 40)을 푸는 휴대폰 앱. 바로 채점되는 기출문제형과 끝나고 채점하는 모의고사형 중 골라 풀고, 틀린 문제는 오답노트 탭에 모여 다시 풀 수 있다. 회색 바탕에 둥근 흰 카드와 파란 강조색, 아래 고정 탭이 있는 토스풍 화면.">
+<meta name="claude:search" content="경찰 공채 2027년 1차 대비 경찰학·헌법·형사법 예상문제 100문항(경찰학 40·헌법 20·형사법 40)을 푸는 휴대폰 앱. 바로 채점되는 기출문제형과 끝나고 채점하는 모의고사형 중 골라, 한 번에 10~50문제씩 나눠 풀고, 틀린 문제는 오답노트 탭에 모여 다시 풀 수 있다. 회색 바탕에 둥근 흰 카드와 파란 강조색, 아래 고정 탭이 있는 토스풍 화면.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
 <style>
 :root{--bg:#f2f4f6;--card:#fff;--ink:#191f28;--sub:#6b7684;--faint:#b0b8c1;--line:#eef0f2;--chip:#f2f4f6;--accent:#3755f0;--accent-ink:#fff;--accent-soft:#ebf0ff;--good:#12a150;--good-soft:#e7f6ee;--warn:#d9531c;--warn-soft:#fff1eb;--bad:#d23b30;--bad-soft:#fdeceb;--font:"Pretendard",-apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color-scheme:light}
@@ -102,7 +102,15 @@ const ICON={home:'<path d="M12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1
 const svg=k=>`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICON[k]}</svg>`;
 const $=document.getElementById('app');
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2000)}
-const U={tab:'home',mode:st.get('police27-mode','instant'),subs:new Set(SUBS),shuf:false,sheet:null};
+const U={tab:'home',mode:st.get('police27-mode','instant'),subs:new Set(SUBS),shuf:false,sheet:null,n:st.get('police27-n',30)};
+let seen=new Set(st.get('police27-seen-v2',[]));
+const saveSeen=()=>st.set('police27-seen-v2',[...seen]);
+const rshuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function pick(total){const subs=SUBS.filter(s=>U.subs.has(s));const pools=Object.fromEntries(subs.map(s=>{const a=D.filter(q=>q.s===s);return [s,[...rshuf(a.filter(q=>!seen.has(q.id))),...rshuf(a.filter(q=>seen.has(q.id)))]]}));
+ const want=Object.fromEntries(subs.map(s=>[s,0]));let left=Math.min(total,subs.reduce((n,s)=>n+pools[s].length,0));
+ while(left>0){let moved=false;for(const s of subs){if(left>0&&want[s]<pools[s].length){want[s]++;left--;moved=true}}if(!moved)break}
+ return subs.flatMap(s=>pools[s].slice(0,want[s]).sort((a,b)=>a.id-b.id))}
+const split=total=>{const subs=SUBS.filter(s=>U.subs.has(s));const cap=Object.fromEntries(subs.map(s=>[s,D.filter(q=>q.s===s).length]));const w=Object.fromEntries(subs.map(s=>[s,0]));let left=Math.min(total,subs.reduce((n,s)=>n+cap[s],0));while(left>0){let m=false;for(const s of subs)if(left>0&&w[s]<cap[s]){w[s]++;left--;m=true}if(!m)break}return subs.map(s=>s+' '+w[s]).join(' · ')};
 let S=null;
 
 function tabs(){const w=wrong.size;return `<nav class="tabs" aria-label="메뉴"><div class="in">${[['home','문제풀이'],['note','오답노트'],['chart','기록']].map(([k,l])=>`<button data-go="${k}" aria-current="${U.tab===k?'page':'false'}">${svg(k)}${l}${k==='note'&&w?`<span class="dotn">${w}</span>`:''}</button>`).join('')}</div></nav>`}
@@ -113,12 +121,16 @@ function render(){
 }
 function modeRows(){return [['instant','기출문제형','한 문제 풀 때마다 바로 정답·해설','즉'],['exam','모의고사형','끝까지 풀고 한 번에 채점','모']].map(([k,t,s,b])=>`<button class="li" data-mode="${k}" aria-pressed="${U.mode===k}"><span class="badge ${k==='exam'?'warn':''}">${b}</span><span class="grow"><span class="t">${t}</span><span class="s">${s}</span></span><span class="ck">${U.mode===k?'✓':''}</span></button>`).join('')}
 function vHome(){
-  const pool=D.filter(q=>U.subs.has(q.s)),w=wrong.size;
+  const pool=D.filter(q=>U.subs.has(q.s)),w=wrong.size,cnt=Math.min(U.n,pool.length),fresh=pool.filter(q=>!seen.has(q.id)).length;
   return `<div class="top"><span class="date">${todayL}</span><span class="pill acc">2027년 1차 대비</span></div>
-  <h1>${w?`오답이 <em>${w}문제</em> 남았어요<br>오늘도 한 회 풀어볼까요`:`오늘은 <em>${pool.length}문제</em>를<br>풀어볼까요`}</h1>
+  <h1>오늘은 <em>${cnt}문제</em>만<br>풀어볼까요</h1>
   <div class="card tight">${modeRows()}</div>
+  <div class="card"><h2>한 번에 풀 문제 수</h2><div class="chips">${[10,20,30,50,100].map(n=>`<button class="chip" data-n="${n}" aria-pressed="${U.n===n}">${n===100?'전체':n+'문제'}</button>`).join('')}</div>
+  <div class="row" style="gap:10px"><span class="badge good" style="width:36px;height:36px;border-radius:12px;font-size:13px">${cnt}</span><span class="grow"><span class="t" style="font-size:15px">${split(U.n)}</span><span class="s">안 푼 문제부터 골고루 뽑아요 · 아직 안 푼 문제 ${fresh}개</span></span></div>
+  <div class="bar"><i style="width:${(pool.length-fresh)/pool.length*100}%;background:var(--good)"></i></div>
+  ${fresh<pool.length?`<button class="chip" data-reseen style="align-self:flex-start">처음부터 다시 돌리기</button>`:''}</div>
   <div class="card"><h2>과목</h2><div class="chips">${SUBS.map(s=>`<button class="chip" data-sub="${s}" aria-pressed="${U.subs.has(s)}">${s} ${D.filter(q=>q.s===s).length}</button>`).join('')}<button class="chip" data-shuf aria-pressed="${U.shuf}">순서 섞기</button></div>
-  <button class="btn" data-start="all">${pool.length}문제 시작하기</button></div>
+  <button class="btn" data-start="all">${cnt}문제 시작하기</button></div>
   ${w?`<div class="card"><div class="row"><span class="badge bad big" style="width:48px;height:48px;border-radius:16px">✕</span><span class="grow"><span class="t b">오답 ${w}문제 다시 풀기</span><span class="s">맞히면 오답노트에서 빠져요</span></span></div><button class="btn sec" data-start="wrong">오답만 풀기</button></div>`:''}
   <p class="s" style="padding:0 4px">경단기 12월 전국 모의고사에서 틀린 단원 위주로 만든 예상문제예요. 법령·판례는 2026년 12월 기준이라 개정 여부는 교재로 한 번 더 확인해 주세요.</p>`;
 }
@@ -152,12 +164,12 @@ function sheet(){
 }
 const box=q=>q.box?`<div class="boxq">${q.box.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'';
 function begin(kind){
-  let qs=kind==='wrong'?D.filter(q=>wrong.has(q.id)):D.filter(q=>U.subs.has(q.s));
+  let qs=kind==='wrong'?D.filter(q=>wrong.has(q.id)):pick(U.n);
   if(!qs.length)return;
   if(U.shuf||kind==='wrong')for(let i=qs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[qs[i],qs[j]]=[qs[j],qs[i]]}
   S={qs,i:0,ans:{},mode:U.mode,review:kind==='wrong',result:false,omr:false};render();scrollTo(0,0);
 }
-function grade(q,p){if(p===q.a){if(S.review)wrong.delete(q.id)}else wrong.add(q.id);saveW()}
+function grade(q,p){if(!S.review){seen.add(q.id);saveSeen()}if(p===q.a){if(S.review)wrong.delete(q.id)}else wrong.add(q.id);saveW()}
 function vQuiz(){
   const q=S.qs[S.i],n=S.qs.length,p=S.ans[q.id],shown=S.mode==='instant'&&p!==undefined,done=Object.keys(S.ans).length,last=S.i===n-1;
   const opts=q.o.map((o,k)=>{let c='';if(shown){if(k===q.a)c='right';else if(k===p)c='wrong'}else if(k===p)c='sel';return `<button class="opt ${c}" data-k="${k}" ${shown?'disabled':''}><span class="n">${N[k]}</span><span>${esc(o)}</span></button>`}).join('');
@@ -203,6 +215,8 @@ function bind(){
     else if(d.mode){U.mode=d.mode;st.set('police27-mode',U.mode);render()}
     else if(d.sub){const s=d.sub;if(U.subs.has(s)){if(U.subs.size>1)U.subs.delete(s)}else U.subs.add(s);render()}
     else if(d.shuf!==undefined){U.shuf=!U.shuf;render()}
+    else if(d.n){U.n=+d.n;st.set('police27-n',U.n);render()}
+    else if(d.reseen!==undefined){seen.clear();saveSeen();render();toast('처음부터 다시 골라요')}
     else if(d.start)begin(d.start);
     else if(d.peek){U.sheet={kind:'peek',id:+d.peek};render()}
     else if(d.unwrong){wrong.delete(+d.unwrong);saveW();U.sheet=null;render();toast('오답노트에서 뺐어요')}
