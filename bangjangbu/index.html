@@ -196,7 +196,9 @@ details.bc[open] summary::after{transform:rotate(180deg)}
 .bc-plats{display:flex;flex-direction:column;gap:4px}
 .bc-plat{display:flex;align-items:center;gap:8px}
 .bc-plat .bc-name{font-size:13px;font-weight:700;flex:1;min-width:0}
-.bc-plat .bc-btn{font-size:12px;padding:5px 10px;opacity:.5;cursor:not-allowed}
+.bc-plat .bc-btn{font-size:12px;padding:5px 10px}
+.bc-plat .bc-btn:disabled{opacity:.5;cursor:default}
+.bc-plat .bc-btn.undo{background:transparent;color:var(--sub);padding:4px 6px;font-size:12px}
 /* 2일차: 겹침 최상단 1줄 배너 · 새 버전 배너 · 겹침 목록 */
 .ov-banner,.ver-banner{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:16px;padding:12px 14px;font-weight:800;font-size:15px;text-align:left;line-height:1.35}
 .ov-banner{background:var(--bad-soft);color:var(--bad)}
@@ -248,6 +250,7 @@ details.bc[open] summary::after{transform:rotate(180deg)}
   };
   const WHOLE = { settings: 'settings' };            // {id, data}
   const DOCS = ['months', 'trash', 'logs'];          // docs 표 {collection, id, data}
+  const BLOCK_REQ_SELECT = 'id, room_id, platform, start_date, end_date, booking_id, action, status, manual, decided_at, done_at, created_at';
 
   const cache = {};
   const fromRow = (name, row) => {
@@ -342,11 +345,39 @@ details.bc[open] summary::after{transform:rotate(180deg)}
     },
     async signInShared(password) { const { error } = await sb.auth.signInWithPassword({ email: 'home@bangjangbu.app', password }); if (error) throw new Error(error.message); },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' }); if (error) throw new Error(error.message); },
-    /* 날짜 막기 체크리스트: block_requests는 읽기 전용(select만) — 절대 쓰지 않는다 */
+    /* 날짜 막기 체크리스트: block_requests 읽기(SELECT) */
     async loadBlockRequests() {
       const { data, error } = await sb.from('block_requests').select('id, room_id, platform, start_date, end_date, booking_id, action, status, manual, decided_at, done_at, created_at').order('start_date', { ascending: true });
       if (error) throw new Error(error.message);
       return data || [];
+    },
+    /* 4일차(1-D): [막았어요] — block_requests 쓰기 (승인된 안전 조건 3개)
+       ① 기존 행은 manual을 보내지 않는다(false 유지) — status/done_at만 바꿈
+       ② 매칭 행이 없으면 pending이 아니라 처음부터 status='done', manual=false, done_at=now로 INSERT
+       ③ 되돌리기: 기존 행은 status='approved', done_at=null / 웹이 새로 만든 행은 id로 DELETE */
+    async blockReqMarkDone(id, nowIso) {
+      const { data, error } = await sb.from('block_requests')
+        .update({ status: 'done', done_at: nowIso }).eq('id', id).select(BLOCK_REQ_SELECT);
+      if (error) throw new Error(error.message || 'block_requests update failed');
+      return Array.isArray(data) ? data[0] : data;
+    },
+    async blockReqInsertDone(rec) {
+      const row = { room_id: rec.roomId, platform: rec.platform, start_date: rec.startDate, end_date: rec.endDate,
+        booking_id: rec.bookingId, action: 'block', status: 'done', manual: false, done_at: rec.nowIso };
+      const { data, error } = await sb.from('block_requests').insert(row).select(BLOCK_REQ_SELECT);
+      if (error) throw new Error(error.message || 'block_requests insert failed');
+      return Array.isArray(data) ? data[0] : data;
+    },
+    async blockReqRevert(id) {
+      const { data, error } = await sb.from('block_requests')
+        .update({ status: 'approved', done_at: null }).eq('id', id).select(BLOCK_REQ_SELECT);
+      if (error) throw new Error(error.message || 'block_requests revert failed');
+      return Array.isArray(data) ? data[0] : data;
+    },
+    async blockReqDelete(id) {
+      const { error } = await sb.from('block_requests').delete().eq('id', id);
+      if (error) throw new Error(error.message || 'block_requests delete failed');
+      return true;
     },
     /* 2일차: 저장 직전 겹침 재확인용 — 활성 예약 최소 컬럼만 SELECT (쓰기 없음) */
     async fetchActiveBookingsFresh() {
@@ -511,7 +542,7 @@ const PLATS = [
   { id:'jaritalk', name:'자리톡' }, { id:'direct', name:'직거래' },
 ];
 const platName = id => (PLATS.find(p => p.id === id) || {}).name || '기타';
-const APP_VERSION = 'v2026.12.28-d3';
+const APP_VERSION = 'v2026.12.28-d4';
 const pct1 = x => ((Number(x) || 0) * 100).toFixed(1);
 const BLOCK_PLATS = ['33m2', 'liveanywhere', 'zigbang', 'jaritalk'];   // 예약이 온 플랫폼을 뺀 나머지 4곳에 막아야 함 (직거래 제외)
 const pc = id => PLATS.some(p => p.id === id) ? `var(--p-${id})` : 'var(--p-direct)';
@@ -605,7 +636,7 @@ const svg = (k, attrs = '') => `<svg viewBox="0 0 24 24" fill="currentColor" ari
 const S = {
   db: null, admin: false, uid: null, ready: false, offline: false,
   rooms: [], bookings: [], notes: [], cleanings: [], months: {}, app: {}, fixed: [], trash: [], logs: [], search: '',
-  blockReqs: [], blockReqState: 'loading', blockOpen: false, updateAvailable: false,
+  blockReqs: [], blockReqState: 'loading', blockOpen: false, updateAvailable: false, blockBusy: {},
   syncRuns: [], syncState: 'idle', lastDeleted: null, todayMoreOpen: false, cleanOverdueOpen: false,
   loaded: new Set(),
   tab: store.get('tab') || 'today',
@@ -658,7 +689,7 @@ async function boot(){
   loadSyncRuns();
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadBlockReqs(); loadSyncRuns(); } });
 }
-/* 날짜 막기 체크리스트용: block_requests는 읽기(select)만 한다 — 쓰기 없음 */
+/* 날짜 막기 체크리스트: block_requests 불러오기(SELECT) — 쓰기는 [막았어요] 버튼에서만 */
 function loadBlockReqs(){
   if (!window.SB || !SB.loadBlockRequests){ S.blockReqState = 'error'; render(); return; }
   if (S.blockReqState !== 'ready') S.blockReqState = 'loading';
@@ -920,22 +951,122 @@ function vMonth(){
       <span class="s" style="padding-right:12px">옆으로 밀어서 날짜를 보고, 막대를 누르면 예약을 열어요 · 이번 달 가동률 ${pct1(m.occ)}%</span>
     </div>`;
 }
-/* 날짜 막기 체크리스트 (읽기 전용): 지난 날짜(check_out <= 오늘) 제외, 예약이 온 플랫폼을 뺀 나머지 4곳 */
+/* 날짜 막기 체크리스트: 지난 날짜(check_out <= 오늘) 제외, 예약이 온 플랫폼을 뺀 나머지 4곳 */
+function blockReqFor(b, platId){
+  const reqs = S.blockReqs || [];
+  return reqs.find(r => r.action !== 'unblock' && !r.manual && String(r.room_id) === String(b.roomId) && r.platform === platId
+    && (r.booking_id === b.id || (r.booking_id == null && r.start_date < b.checkout && r.end_date > b.checkin))) || null;
+}
 function blockTasks(){
   const t = todayStr(), list = [];
   for (const b of S.bookings){
     if (!b.checkout || b.checkout <= t) continue;
-    const reqs = S.blockReqs || [];
-    const plats = BLOCK_PLATS.filter(p => p !== b.platform).map(p => ({ id: p, name: platName(p),
-      req: reqs.find(r => r.action !== 'unblock' && !r.manual && String(r.room_id) === String(b.roomId) && r.platform === p
-        && (r.booking_id === b.id || (r.booking_id == null && r.start_date < b.checkout && r.end_date > b.checkin))) || null }));
+    const plats = BLOCK_PLATS.filter(p => p !== b.platform).map(p => ({ id: p, name: platName(p), req: blockReqFor(b, p) }));
     list.push({ b, label: `${md(L.add(b.checkout, -1))} 밤까지 막기 (${md(b.checkout)} 퇴실)`, plats });
   }
   return list.sort((x, y) => x.b.checkout.localeCompare(y.b.checkout) || String(roomName(x.b.roomId)).localeCompare(String(roomName(y.b.roomId))));
 }
+/* 4일차(1-D): [막았어요] · 되돌리기 — block_requests 쓰기 (사용자 승인 안전 조건 3개)
+   ① 기존 행은 manual=false 유지 (manual 컬럼은 보내지 않음) — status/done_at만 바꿈
+   ② 매칭 행이 없으면 pending이 아니라 처음부터 status='done', manual=false, done_at=now로 INSERT
+   ③ 되돌리기: 기존 행 → status='approved', done_at=null / 웹이 새로 만든 행 → DELETE */
+const BLOCK_INSERTED_KEY = 'bj.blockInserted';   // 이 기기가 새로 만든 done 행 id (되돌리면 삭제)
+function blockInsertedMap(){ return readJson(BLOCK_INSERTED_KEY, {}); }
+function markBlockInserted(id){ const m = blockInsertedMap(); m[id] = Date.now(); store.set(BLOCK_INSERTED_KEY, JSON.stringify(m)); }
+function unmarkBlockInserted(id){ const m = blockInsertedMap(); delete m[id]; store.set(BLOCK_INSERTED_KEY, JSON.stringify(m)); }
+function blockKey(bid, pid){ return `${bid}:${pid}`; }
+function blockIsBusy(bid, pid){ return !!(S.blockBusy && S.blockBusy[blockKey(bid, pid)]); }
+function blockIsDone(r){ return !!(r && (r.status === 'done' || r.done_at)); }
+function normalizeBlockReq(r){
+  if (!r || typeof r !== 'object') return null;
+  return { id: r.id, room_id: r.room_id != null ? String(r.room_id) : null, platform: r.platform,
+    start_date: r.start_date, end_date: r.end_date, booking_id: r.booking_id ?? null,
+    action: r.action || 'block', status: r.status || 'done', manual: r.manual === true,
+    decided_at: r.decided_at ?? null, done_at: r.done_at ?? null, created_at: r.created_at ?? null };
+}
+async function markBlockDone(bookingId, platformId, btn){
+  const key = blockKey(bookingId, platformId);
+  if (blockIsBusy(bookingId, platformId)) return false;
+  if (btn) btn.disabled = true;
+  const b = (S.bookings || []).find(x => String(x.id) === String(bookingId));
+  if (!b || !BLOCK_PLATS.includes(platformId) || platformId === b.platform){ toast('막을 항목을 찾지 못했어요'); renderNow(); return false; }
+  const req = blockReqFor(b, platformId);
+  if (blockIsDone(req)){ toast('이미 막음으로 표시돼 있어요'); renderNow(); return false; }
+  (S.blockBusy ||= {})[key] = true;
+  const nowIso = new Date().toISOString();
+  const prev = req ? { status: req.status, done_at: req.done_at ?? null } : null;
+  const tempId = req ? null : `tmp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const endDate = L.add(b.checkout, -1);   // 봇 규칙: end_date = check_out − 1일 (마지막 밤)
+  /* 낙관적 반영 → 실패하면 그대로 되돌림 */
+  if (req){ req.status = 'done'; req.done_at = nowIso; }
+  else S.blockReqs = [...(S.blockReqs || []), { id: tempId, room_id: String(b.roomId), platform: platformId, start_date: b.checkin, end_date: endDate, booking_id: b.id, action: 'block', status: 'done', manual: false, decided_at: null, done_at: nowIso, created_at: nowIso }];
+  renderNow();
+  let ok = false, failMsg = '';
+  try {
+    if (req){
+      const saved = normalizeBlockReq(await SB.blockReqMarkDone(req.id, nowIso));
+      if (saved && saved.id != null) Object.assign(req, saved);
+    } else {
+      const saved = normalizeBlockReq(await SB.blockReqInsertDone({ roomId: String(b.roomId), platform: platformId, startDate: b.checkin, endDate, bookingId: b.id, nowIso }));
+      if (!saved || saved.id == null) throw new Error('저장 결과를 받지 못했어요');
+      S.blockReqs = (S.blockReqs || []).map(r => r.id === tempId ? saved : r);
+      markBlockInserted(saved.id);
+    }
+    ok = true;
+  } catch (err) {
+    if (req){ req.status = prev.status; req.done_at = prev.done_at; }
+    else S.blockReqs = (S.blockReqs || []).filter(r => r.id !== tempId);
+    failMsg = (err && err.message) || '알 수 없는 오류';
+  } finally {
+    if (S.blockBusy) delete S.blockBusy[key];
+    renderNow();
+  }
+  if (ok) toastUndo(`막음 완료 · ${roomName(b.roomId)} ${platName(platformId)}`, '되돌리기', () => undoBlockDone(bookingId, platformId), 10000);
+  else toast(`저장 못 했어요 (${failMsg})`);
+  return ok;
+}
+async function undoBlockDone(bookingId, platformId){
+  const key = blockKey(bookingId, platformId);
+  if (blockIsBusy(bookingId, platformId)) return false;
+  const b = (S.bookings || []).find(x => String(x.id) === String(bookingId));
+  if (!b){ toast('예약을 찾지 못했어요'); return false; }
+  const req = blockReqFor(b, platformId);
+  if (!blockIsDone(req)){ toast('되돌릴 막음 기록이 없어요'); return false; }
+  (S.blockBusy ||= {})[key] = true;
+  const before = { status: req.status, done_at: req.done_at ?? null };
+  const inserted = !!blockInsertedMap()[req.id] || /^tmp-/.test(String(req.id));
+  let ok = false, msg = '', failMsg = '';
+  try {
+    if (inserted){
+      let deleted = false;
+      try { await SB.blockReqDelete(req.id); deleted = true; }
+      catch (delErr){
+        /* DELETE가 막히면(권한·정책) 완료 표시만 '승인됨 · 완료 전'으로 되돌리는 대체 경로 */
+        await SB.blockReqRevert(req.id);
+        msg = `행은 지우지 못해 완료 전으로 돌렸어요 (${(delErr && delErr.message) || '삭제 차단'})`;
+      }
+      unmarkBlockInserted(req.id);
+      if (deleted){ S.blockReqs = (S.blockReqs || []).filter(r => r.id !== req.id); msg = '막음 표시를 지웠어요'; }
+      else { req.status = 'approved'; req.done_at = null; }
+    } else {
+      await SB.blockReqRevert(req.id);
+      req.status = 'approved'; req.done_at = null;
+      msg = `되돌렸어요 · ${roomName(b.roomId)} ${platName(platformId)} 완료 전`;
+    }
+    ok = true;
+  } catch (err) {
+    req.status = before.status; req.done_at = before.done_at;
+    failMsg = (err && err.message) || '알 수 없는 오류';
+  } finally {
+    if (S.blockBusy) delete S.blockBusy[key];
+    renderNow();
+  }
+  if (ok) toast(msg); else toast(`되돌리지 못했어요 (${failMsg})`);
+  return ok;
+}
 function reqBadge(r){
   if (!r) return '<span class="pill" style="background:var(--card);color:var(--sub)">요청 없음</span>';
-  if (r.done_at || r.status === 'done') return '<span class="pill good">막음 완료</span>';
+  if (blockIsDone(r)) return '<span class="pill good">✓ 막음</span>';
   if (r.status === 'approved') return `<span class="pill warn" title="요청 ${esc(r.start_date)}~${esc(r.end_date)}">승인됨 · 완료 전</span>`;
   if (r.status === 'pending') return '<span class="pill acc">승인 대기</span>';
   if (r.status === 'failed') return '<span class="pill bad">실패</span>';
@@ -953,13 +1084,17 @@ function blockChecklistCard(){
   if (st === 'error') body = `<div class="notice" style="margin-top:8px">불러오지 못했어요. <button type="button" class="chip" data-act="blockreload">다시 불러오기</button></div>`;
   else if (st !== 'ready') body = '<div class="empty">불러오는 중…</div>';
   else if (!tasks.length) body = '<div class="empty">지난 날짜를 뺀 예약이 없어 막을 날짜가 없어요</div>';
-  else body = `<span class="hint" style="display:block;margin-top:6px">읽기 전용 목록이에요. 봇 코드 확인 전이라 [막았어요] 버튼은 아직 눌리지 않아요.</span>
+  else body = `<span class="hint" style="display:block;margin-top:6px">플랫폼에 막은 뒤 [막았어요]를 누르면 완료로 표시돼요 · 누른 뒤 10초 동안 되돌릴 수 있어요.</span>
     ${tasks.map(({ b, label, plats }) => `<div class="bc-item">
       <button type="button" class="bc-head" data-act="booking:${esc(b.id)}"><span class="badge" style="background:${pc(b.platform)};color:#fff">${esc(String(roomName(b.roomId)).replace('호',''))}</span>
         <span class="grow"><span class="t" style="font-size:15px">${esc(b.guest) || '이름 없음'} <span class="s" style="font-weight:600">${platName(b.platform)}</span></span>
         <span class="s">${mdw(b.checkin)} → ${mdw(b.checkout)}</span></span><span class="chev">›</span></button>
       <div class="bc-when">${esc(label)}</div>
-      <div class="bc-plats">${plats.map(p => `<div class="bc-plat"><span class="bc-name" style="color:${pc(p.id)}">${p.name}</span>${reqBadge(p.req)}<button type="button" class="chip bc-btn" disabled title="봇 확인 후 활성화">막았어요</button></div>`).join('')}</div>
+      <div class="bc-plats">${plats.map(p => { const busy = blockIsBusy(b.id, p.id), done = blockIsDone(p.req);
+        return `<div class="bc-plat"><span class="bc-name" style="color:${pc(p.id)}">${p.name}</span>${reqBadge(p.req)}${done
+          ? `<button type="button" class="chip bc-btn undo" data-act="blockundo:${esc(b.id)}:${esc(p.id)}" ${busy ? 'disabled' : ''} aria-label="${esc(p.name)} 막음 되돌리기">되돌리기</button>`
+          : `<button type="button" class="chip bc-btn" data-act="blockdone:${esc(b.id)}:${esc(p.id)}" ${busy ? 'disabled' : ''} aria-label="${esc(p.name)} 막았어요">${busy ? '저장 중…' : '막았어요'}</button>`
+        }</div>`; }).join('')}</div>
     </div>`).join('')}`;
   return `<details class="box bc" id="block-card" data-block-details ${S.blockOpen ? 'open' : ''}>
     <summary><b>다른 플랫폼에 막을 날짜</b> <span class="s">· ${sum}</span></summary>
@@ -1797,6 +1932,8 @@ document.addEventListener('click', async e => {
     }
     case 'month': S.ym = L.shiftMonth(S.ym, Number(a)); render(); return;
     case 'blockreload': return loadBlockReqs();
+    case 'blockdone': return markBlockDone(a, b, el);
+    case 'blockundo': return undoBlockDone(a, b);
   }
 });
 document.addEventListener('input', e => {
