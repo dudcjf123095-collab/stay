@@ -205,6 +205,25 @@ details.bc[open] summary::after{transform:rotate(180deg)}
 .ov-pair{background:var(--chip);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
 .ov-row{display:flex;align-items:center;gap:10px;border:0;background:var(--card);border-radius:12px;padding:10px 12px;width:100%;text-align:left;min-width:0}
 .ov-row .badge{width:34px;height:34px;border-radius:10px;font-size:13px}
+/* 3일차(1-C): 되돌리기 토스트 · 오늘 3칸 · 봇 상태 · 청소 원탭 · 안내문자 잠금 */
+.toast.undo{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px}
+.toast .undo-btn{border:0;border-radius:99px;padding:8px 14px;font-weight:800;background:var(--card);color:var(--ink);white-space:nowrap}
+.today3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.t3{background:var(--card);border:0;border-radius:20px;padding:14px 10px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;min-width:0}
+.t3n{width:26px;height:26px;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-weight:800;font-size:13px;display:grid;place-items:center}
+.t3 b{font-size:15px;font-weight:800}
+.t3 .s{font-size:12px;line-height:1.35;word-break:keep-all}
+.t3.warn .t3n{background:var(--warn-soft);color:var(--warn)}
+.t3.ok .t3n{background:var(--good-soft);color:var(--good)}
+.bot-banner{background:var(--warn-soft);color:var(--warn);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700;line-height:1.35}
+.bot-line{font-size:12px;color:var(--sub);text-align:center;line-height:1.5}
+.bot-line.bad{color:var(--warn);font-weight:700}
+.clean-card{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:18px;padding:8px 10px 8px 12px}
+.clean-main{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;padding:6px 0;text-align:left}
+.clean-done{width:auto;flex:none;min-width:84px;padding:12px 14px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.clean-done-big{display:flex;align-items:center;justify-content:center;gap:6px;font-weight:800;font-size:18px;padding:16px}
+.sms-row{display:flex;flex-direction:column;gap:4px}
+.sms-row .list-item:disabled{opacity:.55;cursor:not-allowed}
 </style>
 </head><body>
 
@@ -336,6 +355,12 @@ details.bc[open] summary::after{transform:rotate(180deg)}
         .eq('status', 'active');
       if (error) throw new Error(error.message || 'bookings reload failed');
       return (data || []).map(r => ({ id: r.id, roomId: String(r.room_id), platform: r.platform, checkin: r.check_in, checkout: r.check_out, guest: r.guest }));
+    },
+    /* 3일차(1-C) ⑩: 봇 동기화 기록 — sync_runs는 SELECT만 (쓰기 없음) */
+    async loadSyncRuns() {
+      const { data, error } = await sb.from('sync_runs').select('id, ran_at, platform, ok').order('ran_at', { ascending: false }).limit(40);
+      if (error) throw new Error(error.message || 'sync_runs load failed');
+      return data || [];
     },
     async signOut() { await sb.auth.signOut(); location.reload(); },
   };
@@ -486,30 +511,74 @@ const PLATS = [
   { id:'jaritalk', name:'자리톡' }, { id:'direct', name:'직거래' },
 ];
 const platName = id => (PLATS.find(p => p.id === id) || {}).name || '기타';
-const APP_VERSION = 'v2026.12.28-d2';
+const APP_VERSION = 'v2026.12.28-d3';
 const pct1 = x => ((Number(x) || 0) * 100).toFixed(1);
 const BLOCK_PLATS = ['33m2', 'liveanywhere', 'zigbang', 'jaritalk'];   // 예약이 온 플랫폼을 뺀 나머지 4곳에 막아야 함 (직거래 제외)
 const pc = id => PLATS.some(p => p.id === id) ? `var(--p-${id})` : 'var(--p-direct)';
 const ROOM_TONES = [['--accent-soft','--accent'],['--good-soft','--good'],['--warn-soft','--warn'],['--chip','--ink']];
 const STEPS = ['퇴실 확인 · 사진 찍기','침구 교체','욕실 · 바닥 청소','비품 채우기'];
-const STAGES = [['confirm','예약 확정 인사'],['before','입실 전날 안내'],['day','입실 당일 (비번)'],['out','퇴실 전날 안내'],['review','퇴실 후 후기 요청'],['', '기타']];
-const stageName = k => (STAGES.find(x => x[0] === (k || '')) || [, '기타'])[1];
+/* 3일차(1-C) ⑨: day 단계는 없애고 before(입실 전날)를 입실 당일까지 연장 표시 (옛 'day' 템플릿은 before로 읽음) */
+const STAGES = [['confirm','예약 확정 인사'],['before','입실 전날~당일 안내'],['out','퇴실 전날 안내'],['review','퇴실 후 후기 요청'],['', '기타']];
+const stageKey = k => k === 'day' ? 'before' : (k || '');
+const stageName = k => (STAGES.find(x => x[0] === stageKey(k)) || [, '기타'])[1];
 /* 예약마다 오늘 보내야 할 안내 시점 */
 function dueStages(b, t){
   const sent = b.msgs || {}, out = [];
   const created = b.createdAt ? new Date(b.createdAt) : null;
   const createdDay = created ? `${created.getFullYear()}-${String(created.getMonth()+1).padStart(2,'0')}-${String(created.getDate()).padStart(2,'0')}` : null;
   if (createdDay && createdDay >= L.add(t, -2) && b.checkin > t) out.push('confirm');
-  if (b.checkin === L.add(t, 1)) out.push('before');
-  if (b.checkin === t) out.push('day');
+  if (b.checkin === L.add(t, 1) || b.checkin === t) out.push('before');
   if (b.checkout === L.add(t, 1) && L.diff(b.checkin, b.checkout) > 1) out.push('out');
   if (b.checkout <= t && b.checkout >= L.add(t, -2)) out.push('review');
-  return out.filter(k => !sent[k]);
+  return out.filter(k => !sent[k] && !isSmsSkipped(b.id, k));
 }
 function fillFor(b, body){
   const r = roomById(b.roomId) || {};
   return L.fill(body, { 손님: b.guest || '손님', 방: r.name, 입실: mdw(b.checkin), 퇴실: mdw(b.checkout), 박수: `${L.diff(b.checkin, b.checkout)}박`,
     금액: b.amount != null ? won(b.amount) : '', 주소: r.address, 비번: r.doorCode, 와이파이: r.wifi, 와이파이비번: r.wifiPw });
+}
+/* 3일차(1-C) ⑨ 안내문자 안전장치
+   - '보냈어요'는 기존 bookings.msgs(기존 jsonb 필드)에 시각을 쓴다. DB 새 컬럼 없음.
+   - '이번엔 안 보냄'과 비번 스냅샷(해시)은 이 기기 localStorage에만 둔다. */
+function readJson(k, fallback){ try { const v = JSON.parse(store.get(k) || 'null'); return v && typeof v === 'object' ? v : fallback; } catch { return fallback; } }
+const codeTag = s => { const x = String(s || '').trim(); if (!x) return ''; let h = 5381; for (let i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return h.toString(36); };
+const SMS_SKIP_KEY = 'bj.smsSkip', SMS_SNAP_KEY = 'bj.smsSnap';
+function isSmsSkipped(bid, stage){ return !!readJson(SMS_SKIP_KEY, {})[`${bid}:${stageKey(stage)}`]; }
+function setSmsSkip(bid, stage){ const m = readJson(SMS_SKIP_KEY, {}); m[`${bid}:${stageKey(stage)}`] = Date.now(); store.set(SMS_SKIP_KEY, JSON.stringify(m)); }
+function clearSmsSkip(bid, stage){ const m = readJson(SMS_SKIP_KEY, {}); delete m[`${bid}:${stageKey(stage)}`]; store.set(SMS_SKIP_KEY, JSON.stringify(m)); }
+function smsSnapGet(bid, stage){ return readJson(SMS_SNAP_KEY, {})[`${bid}:${stageKey(stage)}`] || ''; }
+function smsSnapSet(bid, stage, tag){ const m = readJson(SMS_SNAP_KEY, {}); m[`${bid}:${stageKey(stage)}`] = tag; store.set(SMS_SNAP_KEY, JSON.stringify(m)); }
+function smsSnapClear(bid, stage){ const m = readJson(SMS_SNAP_KEY, {}); delete m[`${bid}:${stageKey(stage)}`]; store.set(SMS_SNAP_KEY, JSON.stringify(m)); }
+/* 복사 잠금: ① 비번 빈 값·{비번} 그대로 ② 다른 방 비번·이름 섞임 ③ 보낸 때와 비번이 달라짐 */
+function smsGuard(b, note, stage){
+  const r = roomById(b.roomId) || {};
+  const st = stageKey(stage ?? note.stage);
+  const raw = String(note && note.body || '');
+  const text = fillFor(b, note ? note.body : '');
+  const door = String(r.doorCode || '').trim();
+  const reasons = [];
+  if (/\{비번\}/.test(raw) && !door) reasons.push(`${r.name || '이 방'} 현관 비번이 비어 있어요 (설정 → 방 요금)`);
+  if (text.includes('{비번}')) reasons.push('{비번}이 그대로 남아 있어요');
+  const rooms = S.rooms || [];
+  const otherCode = rooms.find(x => String(x.id) !== String(b.roomId) && String(x.doorCode || '').trim().length >= 4 && text.includes(String(x.doorCode).trim()));
+  if (otherCode) reasons.push(`${otherCode.name} 현관 비번이 문구에 섞여 있어요`);
+  const otherName = rooms.find(x => String(x.id) !== String(b.roomId) && String(x.name || '').trim().length >= 2 && text.includes(String(x.name).trim()));
+  if (otherName && !otherCode) reasons.push(`다른 방(${otherName.name}) 이름이 문구에 들어 있어요`);
+  const snap = smsSnapGet(b.id, st);
+  const changed = !!snap && snap !== codeTag(door);
+  return { text, key: `${b.id}:${st}`, locked: reasons.length > 0, reasons, changed, needsCode: /\{비번\}/.test(raw), hasCode: !!door };
+}
+/* 비번이 바뀐 뒤 아직 '보냈어요'로 남은 기록 = 다시 보내야 할 손님 (이 기기 스냅샷 기준) */
+function smsChangedAlerts(t = todayStr()){
+  const snap = readJson(SMS_SNAP_KEY, {}), out = [];
+  for (const k of Object.keys(snap)){
+    const i = k.lastIndexOf(':'); if (i < 0) continue;
+    const bid = k.slice(0, i), st = k.slice(i + 1);
+    const b = (S.bookings || []).find(x => String(x.id) === bid); if (!b || !b.checkout || b.checkout < t) continue;
+    const r = roomById(b.roomId) || {};
+    if (snap[k] && snap[k] !== codeTag(r.doorCode)) out.push({ bookingId: b.id, stage: st, key: k });
+  }
+  return out;
 }
 const DOW = '일월화수목금토';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -537,6 +606,7 @@ const S = {
   db: null, admin: false, uid: null, ready: false, offline: false,
   rooms: [], bookings: [], notes: [], cleanings: [], months: {}, app: {}, fixed: [], trash: [], logs: [], search: '',
   blockReqs: [], blockReqState: 'loading', blockOpen: false, updateAvailable: false,
+  syncRuns: [], syncState: 'idle', lastDeleted: null, todayMoreOpen: false, cleanOverdueOpen: false,
   loaded: new Set(),
   tab: store.get('tab') || 'today',
   weekStart: null, selDay: todayStr(), calMode: store.get('calMode') || 'month', calYm: todayStr().slice(0,7),
@@ -544,7 +614,18 @@ const S = {
   ym: todayStr().slice(0,7), cleanSel: null,
 };
 const $app = document.getElementById('app');
-function toast(m){ const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
+function toast(m){ const t = document.getElementById('toast'); t.classList.remove('undo'); t.textContent = m; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 2200); }
+/* 3일차(1-C): 10초 되돌리기 토스트 (예: '삭제했어요 · 되돌리기') */
+function toastUndo(m, label, fn, ms = 10000){
+  const t = document.getElementById('toast'); if (!t) return;
+  clearTimeout(toast.h);
+  t.classList.add('undo');
+  t.innerHTML = `<span>${esc(m)}</span><button type="button" class="undo-btn">${esc(label)}</button>`;
+  t.hidden = false;
+  const btn = t.querySelector('.undo-btn');
+  if (btn) btn.onclick = async () => { clearTimeout(toast.h); t.hidden = true; try { await fn(); } catch { toast('되돌리지 못했어요. 다시 눌러 주세요'); } };
+  toast.h = setTimeout(() => { t.hidden = true; }, ms);
+}
 const roomById = id => S.rooms.find(r => r.id === id);
 const roomName = id => (roomById(id) || {}).name || '삭제된 방';
 const fees = () => S.app.fees || {};
@@ -574,7 +655,8 @@ async function boot(){
   watch('logs', rows => { S.logs = rows.flatMap(r => r.items || []).sort((a, b) => b.at - a.at); });
   SB.live();
   loadBlockReqs();
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadBlockReqs(); });
+  loadSyncRuns();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadBlockReqs(); loadSyncRuns(); } });
 }
 /* 날짜 막기 체크리스트용: block_requests는 읽기(select)만 한다 — 쓰기 없음 */
 function loadBlockReqs(){
@@ -583,6 +665,56 @@ function loadBlockReqs(){
   SB.loadBlockRequests()
     .then(rows => { S.blockReqs = rows; S.blockReqState = 'ready'; render(); })
     .catch(() => { S.blockReqState = 'error'; render(); });
+}
+/* 3일차(1-C) ⑩: 봇 동기화 상태 — sync_runs는 SELECT만. 조회 실패는 숨기지 않고 '확인 안 됨'으로 표시 */
+function loadSyncRuns(){
+  if (!window.SB || !SB.loadSyncRuns){ S.syncState = 'error'; render(); return; }
+  if (S.syncState !== 'ready') S.syncState = 'loading';
+  SB.loadSyncRuns()
+    .then(rows => { S.syncRuns = Array.isArray(rows) ? rows : []; S.syncState = 'ready'; render(); })
+    .catch(() => { S.syncState = 'error'; render(); });
+}
+const BOT_PLATS = ['33m2', 'liveanywhere'];
+function kstShift(v){ const d = v instanceof Date ? v : new Date(v); return new Date(d.getTime() + 9 * 3600e3); }
+function kstYmd(v){ const k = kstShift(v); return `${k.getUTCFullYear()}-${String(k.getUTCMonth()+1).padStart(2,'0')}-${String(k.getUTCDate()).padStart(2,'0')}`; }
+function kstHm(v){ const k = kstShift(v); return `${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`; }
+/* 플랫폼별 상태: 오늘 09:30(KST)이 지났는데 오늘 성공 기록이 없으면 'late', 오늘 실패면 'fail' */
+function botPlatformStatus(runs, now = new Date()){
+  const list = Array.isArray(runs) ? runs : [];
+  const nowK = kstShift(now), today = kstYmd(now);
+  const mins = nowK.getUTCHours() * 60 + nowK.getUTCMinutes();
+  const afterCut = mins >= 9 * 60 + 30;
+  return BOT_PLATS.map(p => {
+    const mine = list.filter(r => r && r.platform === p && r.ran_at).sort((a, b) => String(b.ran_at).localeCompare(String(a.ran_at)));
+    const okRuns = mine.filter(r => r.ok === true);
+    const todayOk = okRuns.find(r => kstYmd(r.ran_at) === today) || null;
+    const todayFail = mine.find(r => kstYmd(r.ran_at) === today && r.ok !== true) || null;
+    const lastOk = okRuns[0] || null;
+    const state = todayOk ? 'ok' : (todayFail ? 'fail' : (afterCut ? 'late' : 'pending'));
+    return { platform: p, name: platName(p), state, lastOk, lastAny: mine[0] || null, todayOk, todayFail, afterCut };
+  });
+}
+function botWarnBanner(){
+  if (!S.admin) return '';
+  if (S.syncState === 'error') return `<div class="bot-banner" data-bot-banner>⚠ 봇 상태를 확인하지 못했어요 (동기화 기록 조회 실패)</div>`;
+  if (S.syncState !== 'ready') return '';
+  const warn = botPlatformStatus(S.syncRuns).filter(x => x.state === 'late' || x.state === 'fail');
+  if (!warn.length) return '';
+  const parts = warn.map(x => x.state === 'fail' ? `${x.name} · 오늘 확인이 실패했어요` : `${x.name} · 09:30이 지났는데 오늘 확인 기록이 없어요`);
+  return `<div class="bot-banner" data-bot-banner>⚠ ${esc(parts.join(' · '))}</div>`;
+}
+function botStatusLine(){
+  if (!S.admin) return '';
+  if (S.syncState === 'error') return `<div class="bot-line bad" data-bot-line>봇 상태 확인 안 됨 · <button type="button" class="chip" data-act="syncreload">다시 확인</button></div>`;
+  if (S.syncState !== 'ready') return `<div class="bot-line" data-bot-line>봇 상태 확인 중…</div>`;
+  const today = kstYmd(new Date());
+  const seg = botPlatformStatus(S.syncRuns).map(x => {
+    if (!x.lastOk) return `${esc(x.name)} 기록 없음 ${x.state === 'late' ? '⚠' : '…'}`;
+    const d = kstYmd(x.lastOk.ran_at), day = d === today ? '오늘' : `${+d.slice(5,7)}/${+d.slice(8,10)}`;
+    const mark = x.state === 'ok' ? '✓' : x.state === 'fail' ? '✕' : x.state === 'late' ? '⚠' : '…';
+    return `${esc(x.name)} ${day} ${kstHm(x.lastOk.ran_at)} ${mark}`;
+  }).join(' · ');
+  return `<div class="bot-line" data-bot-line>봇 상태 · ${seg} · 직방·자리톡은 직접 확인</div>`;
 }
 const HOME_EMAIL = 'home@bangjangbu.app';
 function loginScreen(){
@@ -695,33 +827,66 @@ function header(sub){
 }
 const todayLabel = () => { const t = todayStr(); return `${+t.slice(5,7)}월 ${+t.slice(8,10)}일 ${DOW[L.dow(t)]}요일`; };
 
-/* 오늘 */
+/* 오늘: 3일차(1-C) ⑩ 위험 1줄 배너(상단 공통) + 3칸 고정 요약(1 날짜 막기 · 2 청소 · 3 안내문자) + 더 보기 + 봇 상태 */
+function todaySmsDue(t = todayStr()){
+  const out = [];
+  for (const b of S.bookings) for (const k of dueStages(b, t)) out.push({ b, k });
+  return out.sort((x, y) => String(x.b.checkin).localeCompare(String(y.b.checkin)) || String(roomName(x.b.roomId)).localeCompare(String(roomName(y.b.roomId))));
+}
+function smsDueSheet(){
+  const t = todayStr(), due = todaySmsDue(t), alerts = smsChangedAlerts(t);
+  if (!due.length && !alerts.length){ toast('오늘 보낼 안내문자가 없어요'); return; }
+  sheet(`<h2>오늘 보낼 안내문자</h2>
+    ${alerts.length ? `<div class="notice"><b>현관 비번이 바뀐 손님 ${alerts.length}건이 있어요.</b> 새 비번으로 다시 보내 주세요.
+      ${alerts.map(a => { const b = S.bookings.find(x => x.id === a.bookingId); if (!b) return '';
+        return `<button type="button" class="list-item" data-act="notes:${esc(b.id)}:${esc(a.stage)}"><span class="grow"><span class="t">${esc(roomName(b.roomId))} · ${esc(b.guest) || '손님'}</span><span class="s">${esc(stageName(a.stage))} · 비번 바뀜 · 다시 보내기</span></span><span class="chev">›</span></button>`; }).join('')}</div>` : ''}
+    ${due.length ? `<div class="card tight" style="padding:0">${due.map(({ b, k }) => `<button type="button" class="list-item" data-act="notes:${esc(b.id)}:${esc(k)}"><span class="grow"><span class="t">${esc(roomName(b.roomId))} · ${esc(b.guest) || '손님'}</span><span class="s">${esc(stageName(k))} · ${platName(b.platform)} · ${mdw(b.checkin)} 입실</span></span><span class="chev">›</span></button>`).join('')}</div>` : ''}
+    <button class="btn sec" type="button" data-close>닫기</button>`, () => {});
+}
 function vToday(){
   const t = todayStr(), ym = t.slice(0,7);
   const outs = S.bookings.filter(b => b.checkout === t), ins = S.bookings.filter(b => b.checkin === t);
-  const noAmt = S.bookings.filter(b => (b.amount === null || b.amount === undefined) && b.checkout >= L.add(t, -60));
+  const noAmt = S.bookings.filter(b => (b.amount === null || b.amount === undefined || b.amount === '') && b.checkout >= L.add(t, -60));
   const monthItems = S.months[ym] || [];
-  const tasks = [];
-  for (const b of outs){ const cl = S.cleanings.find(c => c.id === b.id); if (cl && cl.done) continue;
-    const same = ins.some(x => x.roomId === b.roomId);
-    tasks.push({ kind:'clean', badge: roomName(b.roomId), tone:'warn', title: `${roomName(b.roomId)} ${same ? '당일 ' : ''}청소`, sub: same ? '11시 퇴실 · 15시 다음 손님' : '11시 퇴실', act:`go:clean`, btn:'청소 화면 열기' }); }
-  for (const b of S.bookings) for (const k of dueStages(b, t))
-    tasks.push({ kind:'msg', badge: roomName(b.roomId), tone:'', title: `${stageName(k)} 보내기`, sub: `${esc(b.guest) || '손님'} · ${platName(b.platform)} · ${mdw(b.checkin)}~${mdw(b.checkout)}`, act:`notes:${b.id}:${k}`, btn:'문자 복사하기' });
-  for (const b of noAmt.slice(0, 3)) tasks.push({ kind:'amt', badge:'₩', tone:'good', title: `${roomName(b.roomId)} 받는 금액 입력`, sub: `${platName(b.platform)} · ${mdw(b.checkin)}부터`, act:`booking:${b.id}`, btn:'금액 넣기' });
-  if (!monthItems.some(x => x.category === '관리비')) tasks.push({ kind:'mgmt', badge:'₩', tone:'good', title:`${+ym.slice(5)}월 관리비 입력`, sub:'고지서 나오면 넣어 주세요', act:'expense:관리비', btn:'관리비 넣기' });
-
+  const mgmtMissing = !monthItems.some(x => x.category === '관리비');
+  /* 1 날짜 막기 */
+  const bt = blockTasks();
+  const nPlat = bt.reduce((s, x) => s + x.plats.length, 0);
+  const nReq = bt.reduce((s, x) => s + x.plats.filter(p => p.req).length, 0);
+  const blockSub = S.blockReqState === 'error' ? '불러오지 못했어요'
+    : S.blockReqState === 'ready' ? (bt.length ? `막을 곳 ${nPlat}곳` + (nReq ? ` · 요청 ${nReq}` : '') : '없음 ✓') : '확인 중…';
+  /* 2 청소 (다음 입실일 기준) */
+  const cg = cleaningGroups(t);
+  const cleanSub = cg.upcoming.length ? `곧 ${md(cg.upcoming[0].nextCheckin || cg.upcoming[0].date)} · ${cg.upcoming.length}건` + (cg.overdue.length ? ` · 확인 안 됨 ${cg.overdue.length}` : '')
+    : (cg.overdue.length ? `확인 안 됨 ${cg.overdue.length}건` : '없음 ✓');
+  /* 3 안내문자 */
+  const smsDue = todaySmsDue(t), smsAlerts = smsChangedAlerts(t);
+  const smsSub = smsDue.length ? `보낼 문자 ${smsDue.length}건` : (smsAlerts.length ? `비번 바뀜 ${smsAlerts.length}건` : '오늘 없음 ✓');
+  const todoN = (S.blockReqState === 'error' ? 1 : (bt.length ? 1 : 0)) + (cg.upcoming.length || cg.overdue.length ? 1 : 0) + (smsDue.length || smsAlerts.length ? 1 : 0);
+  const headline = todoN ? `오늘 챙길 일이<br><em>${todoN}가지</em> 있어요` : `오늘은<br>챙길 일이 <em>없어요</em>`;
   const occ = S.rooms.filter(r => S.bookings.some(b => b.roomId === r.id && b.checkin <= t && b.checkout > t)).length;
-  const first = tasks[0], rest = tasks.slice(1);
-  const headline = tasks.length ? `오늘 챙길 일이<br><em>${tasks.length}개</em> 있어요` : `오늘은<br>챙길 일이 <em>없어요</em>`;
-  return `${header(todayLabel())}<h1>${headline}</h1>
-    ${first ? `<div class="card"><div class="row"><span class="badge big ${first.tone}">${esc(first.badge)}</span><span class="grow"><span class="t b">${esc(first.title)}</span><span class="s">${first.sub}</span></span></div>
-      <button class="btn" data-act="${first.act}">${first.btn}</button></div>` : `<div class="card"><div class="empty">입실·퇴실도, 비어 있는 금액도 없어요</div></div>`}
-    ${rest.length ? `<div class="card tight">${rest.map(x => `<button class="list-item" data-act="${x.act}"><span class="badge ${x.tone}">${esc(x.badge)}</span><span class="grow"><span class="t">${esc(x.title)}</span><span class="s">${x.sub}</span></span><span class="chev">›</span></button>`).join('')}</div>` : ''}
-    <div class="card"><div class="row"><span class="grow"><span class="s" style="font-weight:600;font-size:14px">지금 손님 있는 방</span><span style="font-size:22px;font-weight:800">${S.rooms.length}개 중 ${occ}개</span></span>
-      <span class="occ">${S.rooms.map((r, i) => `<span class="${i < occ ? 'on' : ''}"></span>`).join('')}</span></div>
-      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px"><span class="s" style="font-size:14px;font-weight:600">${+ym.slice(5)}월 가동률</span><b class="num">${pct1(monthCalc(ym).occ)}%</b></div></div>
+  const blockCell = S.blockReqState === 'error' ? 'warn' : (S.blockReqState === 'ready' ? (bt.length ? 'warn' : 'ok') : '');
+  const smsCell = (smsDue.length || smsAlerts.length) ? 'warn' : 'ok';
+  return `${header(todayLabel())}
+    ${botWarnBanner()}
+    <h1>${headline}</h1>
+    <div class="today3">
+      <button type="button" class="t3 ${blockCell}" data-act="t3block" aria-label="날짜 막기 자세히 보기"><span class="t3n">1</span><b>날짜 막기</b><span class="s">${esc(blockSub)}</span></button>
+      <button type="button" class="t3 ${cg.upcoming.length || cg.overdue.length ? 'warn' : 'ok'}" data-act="go:clean" aria-label="청소 화면 열기"><span class="t3n">2</span><b>청소</b><span class="s">${esc(cleanSub)}</span></button>
+      <button type="button" class="t3 ${smsCell}" data-act="t3sms" aria-label="오늘 보낼 안내문자"><span class="t3n">3</span><b>안내문자</b><span class="s">${esc(smsSub)}</span></button>
+    </div>
     ${blockChecklistCard()}
-    <div class="btns"><button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button><button class="btn sec" data-act="paste">알림 붙여넣어 등록</button></div>`;
+    <details class="box today-more" data-today-more ${S.todayMoreOpen ? 'open' : ''}>
+      <summary><b>더 보기</b> <span class="s">· 금액 입력 ${noAmt.length} · 관리비 ${mgmtMissing ? '입력 필요' : '입력됨'} · 방 현황</span></summary>
+      ${noAmt.slice(0, 5).map(b => `<button class="list-item" data-act="booking:${esc(b.id)}"><span class="badge good">₩</span><span class="grow"><span class="t">${esc(roomName(b.roomId))} 받는 금액 입력</span><span class="s">${esc(b.guest) || '손님'} · ${platName(b.platform)} · ${mdw(b.checkin)}부터</span></span><span class="chev">›</span></button>`).join('')}
+      ${mgmtMissing ? `<button class="list-item" data-act="expense:관리비"><span class="badge good">₩</span><span class="grow"><span class="t">${+ym.slice(5)}월 관리비 입력</span><span class="s">고지서 나오면 넣어 주세요</span></span><span class="chev">›</span></button>` : ''}
+      ${outs.length || ins.length ? `<div style="display:flex;flex-direction:column;gap:2px"><span class="s" style="font-weight:700">오늘 퇴실·입실</span>${outs.map(b => `<div class="row" style="justify-content:space-between"><span class="t" style="font-size:14px">${esc(roomName(b.roomId))} 퇴실 · ${esc(b.guest) || '손님'}</span><span class="s">11시</span></div>`).join('')}${ins.map(b => `<div class="row" style="justify-content:space-between"><span class="t" style="font-size:14px">${esc(roomName(b.roomId))} 입실 · ${esc(b.guest) || '손님'}</span><span class="s">15시</span></div>`).join('')}</div>` : ''}
+      <div class="row"><span class="grow"><span class="s" style="font-weight:600;font-size:14px">지금 손님 있는 방</span><span style="font-size:20px;font-weight:800">${S.rooms.length}개 중 ${occ}개</span></span>
+        <span class="occ">${S.rooms.map((r, i) => `<span class="${i < occ ? 'on' : ''}"></span>`).join('')}</span></div>
+      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:10px"><span class="s" style="font-size:14px;font-weight:600">${+ym.slice(5)}월 가동률</span><b class="num">${pct1(monthCalc(ym).occ)}%</b></div>
+    </details>
+    <div class="btns"><button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button><button class="btn sec" data-act="paste">알림 붙여넣어 등록</button></div>
+    ${botStatusLine()}`;
 }
 
 /* 달력 */
@@ -796,7 +961,7 @@ function blockChecklistCard(){
       <div class="bc-when">${esc(label)}</div>
       <div class="bc-plats">${plats.map(p => `<div class="bc-plat"><span class="bc-name" style="color:${pc(p.id)}">${p.name}</span>${reqBadge(p.req)}<button type="button" class="chip bc-btn" disabled title="봇 확인 후 활성화">막았어요</button></div>`).join('')}</div>
     </div>`).join('')}`;
-  return `<details class="box bc" data-block-details ${S.blockOpen ? 'open' : ''}>
+  return `<details class="box bc" id="block-card" data-block-details ${S.blockOpen ? 'open' : ''}>
     <summary><b>다른 플랫폼에 막을 날짜</b> <span class="s">· ${sum}</span></summary>
     ${body}
   </details>`;
@@ -956,12 +1121,45 @@ function quoteText(room, x){
   return L2.join('\n');
 }
 
-/* 청소 */
+/* 청소: 3일차(1-C) ⑧ 다음 입실일 기준 정렬 · [완료] 1탭(10초 되돌리기) · 과거 미완료는 '확인 안 됨' 접기
+   - 자동 완료 처리 금지: 과거 미완료를 done=true로 바꾸지 않는다 */
+function cleaningGroups(t = todayStr()){
+  const all = S.cleanings || [];
+  const isOverdue = c => c.nextCheckin ? c.nextCheckin < t : c.date < t;
+  const pending = all.filter(c => !c.done);
+  const byS = (a, b) => String(a).localeCompare(String(b));
+  const upcoming = pending.filter(c => !isOverdue(c)).sort((a, b) =>
+    ((a.nextCheckin ? 0 : 1) - (b.nextCheckin ? 0 : 1))
+    || byS(a.nextCheckin || a.date, b.nextCheckin || b.date)
+    || byS(a.date, b.date)
+    || String(a.roomName || '').localeCompare(String(b.roomName || '')));
+  const overdue = pending.filter(isOverdue).sort((a, b) => byS(b.date, a.date) || String(a.roomName || '').localeCompare(String(b.roomName || '')));
+  const done = all.filter(c => c.done).sort((a, b) => byS(b.date, a.date) || String(a.roomName || '').localeCompare(String(b.roomName || '')));
+  return { upcoming, overdue, done, all };
+}
+function cleanWhen(c, t = todayStr()){
+  if (c.nextCheckin){ return c.nextCheckin === c.date ? `당일 전환 ${mdw(c.nextCheckin)} 15시까지` : `다음 입실 ${mdw(c.nextCheckin)}`; }
+  return c.date < t ? '지난 청소 · 완료 확인 안 됨' : '다음 손님 없음';
+}
+async function completeCleaning(id){
+  const c = (S.cleanings || []).find(x => x.id === id); if (!c) return;
+  try {
+    await S.db.collection('cleanings').doc(id).update({ steps: STEPS.map((_, i) => i), done: true, doneBy: S.uid, doneAt: Date.now() });
+    if (S.cleanSel === id) S.cleanSel = null;
+    toastUndo(`${c.roomName || ''} 청소 완료`, '되돌리기', () => undoCleaning(id), 10000);
+  } catch { toast('저장하지 못했어요. 다시 눌러 주세요'); }
+}
+async function undoCleaning(id){
+  const c = (S.cleanings || []).find(x => x.id === id) || {};
+  try {
+    await S.db.collection('cleanings').doc(id).update({ steps: [], done: false, doneBy: null, doneAt: null });
+    toast(`${c.roomName || ''} 청소 완료를 되돌렸어요`);
+  } catch { toast('되돌리지 못했어요. 다시 눌러 주세요'); }
+}
 function vClean(){
   const t = todayStr();
-  const list = S.cleanings.filter(c => c.date >= L.add(t, -2)).sort((a, b) => a.date.localeCompare(b.date) || String(a.roomName).localeCompare(String(b.roomName)));
-  const pending = list.filter(c => !c.done);
-  const cur = list.find(c => c.id === S.cleanSel) || pending[0];
+  const g = cleaningGroups(t);
+  const cur = g.all.find(c => c.id === S.cleanSel) || g.upcoming[0] || g.overdue[0] || g.done[0] || null;
   const head = S.admin ? header('청소') : `<div class="top"><span class="date">${todayLabel()} · 청소</span><span class="top-r"><span class="ver">${APP_VERSION}</span></span></div>`;
   if (!cur) return `${head}<h1>예정된 청소가<br><em>없어요</em></h1><div class="card"><div class="empty">퇴실이 잡히면 여기에 자동으로 생겨요</div></div>`;
   const steps = Array.isArray(cur.steps) ? cur.steps : [];
@@ -971,7 +1169,13 @@ function vClean(){
   let sub = cur.nextCheckin ? `다음 입실 ${mdw(cur.nextCheckin)}${sameDay ? ' 15시' : ''}` : '다음 손님 없음';
   let big = cur.done ? '청소를<br>마쳤어요' : cur.date === t ? (sameDay ? '15시 입실 전까지<br>끝내야 해요' : '오늘 퇴실 후<br>청소해요') : `${mdw(cur.date)}<br>퇴실 후 청소`;
   const firstOpen = STEPS.findIndex((_, i) => !steps.includes(i));
+  const cardRow = c => `<div class="clean-card">
+      <button type="button" class="clean-main" data-act="pickclean:${esc(c.id)}"><span class="badge ${c.done ? 'good' : c.nextCheckin === c.date ? 'warn' : ''}">${esc(String(c.roomName || '').replace('호','')) || '-'}</span>
+        <span class="grow"><span class="t">${esc(c.roomName)} · ${mdw(c.date)} 퇴실${c.id === cur.id ? ' <span class="pill acc">보는 중</span>' : ''}</span><span class="s">${c.done ? '완료' : esc(cleanWhen(c, t))}${c.assignee ? ` · ${esc(c.assignee)}` : ''}${c.memo ? ' · 메모 있음' : ''}</span></span></button>
+      ${!c.done ? `<button type="button" class="btn clean-done" data-act="cleandone:${esc(c.id)}" aria-label="${esc(c.roomName)} 청소 완료">${svg('check', 'style="width:16px;height:16px"')} 완료</button>` : '<span class="pill good">완료</span>'}
+    </div>`;
   return `${head}
+    ${!cur.done ? `<button type="button" class="btn clean-done-big" data-act="cleandone:${esc(cur.id)}">${svg('check', 'style="width:22px;height:22px"')} ${esc(cur.roomName)} 청소 완료</button>` : ''}
     <div class="ring"><svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="${STEPS.length}단계 중 ${doneN}단계 완료">
       <circle cx="56" cy="56" r="46" fill="none" stroke="var(--line)" stroke-width="12"/>
       <circle cx="56" cy="56" r="46" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 56 56)"/>
@@ -989,11 +1193,37 @@ function vClean(){
         ${items.length ? items.map(x => `<div class="row" style="gap:8px"><span style="color:var(--accent)">•</span><span>${esc(x)}</span></div>`).join('') : '<span class="s">설정 → 청소 갈 때 챙길 것에 적어 두면 여기 떠요</span>'}</div>`; })()}
     ${STEPS.map((st, i) => { const on = cur.done || steps.includes(i);
       return `<button class="step ${!cur.done && i === firstOpen ? 'now' : ''}" data-act="step:${cur.id}:${i}" aria-pressed="${on}"><span class="ck">${on ? svg('check', 'style="width:16px;height:16px;color:var(--accent-ink)"') : ''}</span><span class="grow"><span class="t">${st}</span>${!cur.done && i === firstOpen ? '<span class="s">지금 할 일</span>' : ''}</span></button>`; }).join('')}
-    ${list.length > 1 ? `<h2 style="margin-top:8px">청소 목록</h2><div class="card tight">${list.map(c => `<button class="list-item" data-act="pickclean:${c.id}"><span class="badge ${c.done ? 'good' : c.nextCheckin === c.date ? 'warn' : ''}">${esc(String(c.roomName).replace('호','')) || '-'}</span>
-      <span class="grow"><span class="t">${esc(c.roomName)} · ${mdw(c.date)}</span><span class="s">${c.done ? '완료' : c.nextCheckin === c.date ? '당일 입실 · 11시~15시' : c.nextCheckin ? `다음 입실 ${mdw(c.nextCheckin)}` : '다음 손님 없음'}${c.assignee ? ` · ${esc(c.assignee)}` : ''}${c.memo ? ' · 메모 있음' : ''}</span></span>${c.id === cur.id ? '<span class="pill acc">보는 중</span>' : '<span class="chev">›</span>'}</button>`).join('')}</div>` : ''}`;
+    ${g.upcoming.length ? `<h2 style="margin-top:8px">청소 목록 <span class="s" style="font-weight:600">· 다음 입실 빠른 순</span></h2>
+    <div style="display:flex;flex-direction:column;gap:8px">${g.upcoming.map(cardRow).join('')}</div>` : ''}
+    ${g.overdue.length ? `<details class="box clean-overdue" data-clean-overdue ${S.cleanOverdueOpen ? 'open' : ''}><summary><b>확인 안 됨 (${g.overdue.length}건)</b> <span class="s">· 지난 청소인데 완료 표시가 없어요</span></summary>
+      <span class="hint" style="display:block;margin-bottom:8px">자동으로 완료 처리하지 않아요. 실제로 했으면 [완료]를 눌러 주세요.</span>
+      <div style="display:flex;flex-direction:column;gap:8px">${g.overdue.map(cardRow).join('')}</div></details>` : ''}
+    ${g.done.length ? `<details class="box"><summary>완료한 청소 <span class="s">(${g.done.length}건)</span></summary>
+      <div style="display:flex;flex-direction:column;gap:8px">${g.done.slice(0, 10).map(cardRow).join('')}</div></details>` : ''}`;
 }
 
 /* 정산 */
+/* 3일차(1-C) ⑪: 정산 화면 표시용 점검 — 금액 누락·0원·비정상 + 고정비/수수료 확인 필요 (계산식은 그대로) */
+const isNoAmount = b => b.amount === null || b.amount === undefined || String(b.amount).trim() === '' || Number(b.amount) === 0;
+function moneyChecks(ym, m){
+  const out = [];
+  const mm = m || L.month(ym, { bookings: S.bookings, fees: fees(), fixed: S.fixed, items: S.months[ym] || [], rooms: S.rooms.length });
+  const [m1, m2] = L.monthRange(ym);
+  const list = (S.bookings || []).filter(b => L.overlap(b.checkin, b.checkout, m1, m2) > 0);
+  const blank = list.filter(b => b.amount === null || b.amount === undefined || String(b.amount).trim() === '').length;
+  const zero = list.filter(b => !(b.amount === null || b.amount === undefined || String(b.amount).trim() === '') && Number(b.amount) === 0).length;
+  const neg = list.filter(b => Number(b.amount) < 0).length;
+  const weird = list.filter(b => !(b.amount === null || b.amount === undefined || String(b.amount).trim() === '') && !Number.isFinite(Number(b.amount))).length;
+  if (blank) out.push(`금액 누락 ${blank}건`);
+  if (zero) out.push(`0원 예약 ${zero}건`);
+  if (neg) out.push(`금액이 음수 ${neg}건`);
+  if (weird) out.push(`금액을 숫자로 못 읽음 ${weird}건`);
+  const missingRent = (S.rooms || []).filter(r => Number(r.rent) > 0 && !(S.fixed || []).some(f => /월세/.test(String(f.label || '')) && (String(f.label || '').split(/월세/)[0].match(/\d+/g) || []).includes(String(r.id).replace(/\D/g, ''))));
+  if (missingRent.length) out.push(`${missingRent.map(r => r.name).join('·')} 월세 고정비가 없어요 (맞는지 확인 필요)`);
+  const F = fees();
+  for (const p of Object.keys(mm.byPlat || {})) if (mm.byPlat[p] > 0 && F[p] === undefined) out.push(`${platName(p)} 수수료율 미입력`);
+  return out;
+}
 function monthCalc(ym){ return L.month(ym, { bookings: S.bookings, fees: fees(), fixed: S.fixed, items: S.months[ym] || [], rooms: S.rooms.length }); }
 function vMoney(){
   const ym = S.ym, m = monthCalc(ym), prev = monthCalc(L.shiftMonth(ym, -1));
@@ -1006,10 +1236,16 @@ function vMoney(){
   const items = S.months[ym] || [];
   const partners = S.app.partners || [];
   const shareSum = partners.reduce((s, p) => s + (Number(p.share) || 0), 0) || 100;
+  const [y_m1, y_m2] = L.monthRange(ym);
+  const noAmtN = (S.bookings || []).filter(b => L.overlap(b.checkin, b.checkout, y_m1, y_m2) > 0 && isNoAmount(b)).length;
+  const checks = moneyChecks(ym, m);
   return `${header(`${ym.slice(0,4)}년`)}
     <div class="row" style="justify-content:space-between"><span class="monthbar"><button data-act="month:-1" aria-label="지난달">‹</button><h2>${+ym.slice(5)}월 순수익</h2><button data-act="month:1" aria-label="다음 달">›</button></span></div>
     <div><div class="big num">${Math.round(m.profit).toLocaleString('ko-KR')}<small>원</small></div>
       <div class="delta" style="color:${d >= 0 ? 'var(--good)' : 'var(--bad)'}">${d >= 0 ? '▲' : '▼'} ${won(Math.abs(d))} · 지난달보다</div></div>
+    <div class="money-why"><span class="pill acc">묵은 날 기준</span><span class="s" style="font-size:13px">그 달에 실제로 묵은 박수만큼 예약 금액을 나눠 계산해요 · 보증금 제외</span></div>
+    ${noAmtN ? `<div><span class="pill warn">금액 없는 예약 ${noAmtN}건 제외</span></div>` : ''}
+    ${checks.length ? `<div class="notice" data-check-needed><span class="pill bad">확인 필요</span> <span style="font-weight:600">${esc(checks.join(' · '))}</span></div>` : ''}
     <div class="chart"><svg viewBox="0 0 360 118" role="img" aria-label="최근 6개월 순수익">
       <line x1="0" x2="360" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>
       <path d="${path}" fill="none" stroke="var(--good)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
@@ -1118,11 +1354,7 @@ function editBooking(id, preset = {}){
   async (f, act, frm) => {
     const errBox = frm.querySelector('.err'); if (errBox) errBox.innerHTML = '';
     if (act === 'delete'){
-      const keep = { ...b }; delete keep.id;
-      await S.db.collection('trash').doc(id).set({ booking: keep, deletedAt: Date.now(), deletedBy: S.uid });
-      await S.db.collection('bookings').doc(id).delete();
-      logChange(`${roomName(b.roomId)} ${b.guest || ''} ${md(b.checkin)}~${md(b.checkout)} 예약 삭제`);
-      return `예약을 지웠어요 (${roomName(b.roomId)} ${md(b.checkin)}~${md(b.checkout)}). 설정 → 지운 예약에서 되살릴 수 있어요`; }
+      frm.closest('.sheet-bg')?.remove(); renderNow(); deleteBookingModal(id); return false; }
     const rec = { roomId: f.get('roomId'), platform: f.get('platform'), checkin: f.get('checkin'), checkout: f.get('checkout'),
       guest: f.get('guest').trim(), phone: f.get('phone').trim(), amount: toInt(f.get('amount')), memo: f.get('memo').trim() };
     if (!rec.roomId) throw new Error('방을 선택하세요');
@@ -1156,21 +1388,82 @@ function editBooking(id, preset = {}){
 
 function pickNote(bookingId, stage = ''){
   const b = S.bookings.find(x => x.id === bookingId);
+  const st = stageKey(stage);
   const fits = n => !n.roomId || n.roomId === 'common' || n.roomId === b?.roomId;
-  const list = S.notes.filter(fits).sort((x, y) => (y.stage === stage) - (x.stage === stage));
-  sheet(`<h2>${stage ? stageName(stage) : '보낼 안내문자'}</h2>${b ? `<span class="hint">${esc(b.guest) || '손님'} · ${esc(roomName(b.roomId))} · 빈칸은 이 예약 정보로 채워져요</span>` : ''}
-    ${list.length ? `<div class="card tight" style="padding:0">${list.map(n => `<button type="button" class="list-item" data-copy="${n.id}"><span class="grow"><span class="t">${esc(n.title)}</span><span class="s">${stageName(n.stage)} · ${esc(String(n.body).slice(0, 30))}…</span></span><span class="pill ${n.stage === stage && stage ? 'acc' : ''}" style="${n.stage === stage && stage ? '' : 'background:var(--chip)'}">복사</span></button>`).join('')}</div>` : '<div class="empty">설정 → 안내문자에서 문자를 먼저 만들어 주세요</div>'}
-    ${b && stage ? `<button class="btn sec" type="button" id="mark-sent">문자 없이 보낸 걸로 표시</button>` : ''}
-    <button class="btn sec" type="button" data-close>닫기</button>`, () => {});
-  const mark = async () => { if (b && stage){ try { await S.db.collection('bookings').doc(b.id).update({ msgs: { ...(b.msgs || {}), [stage]: Date.now() } }); } catch {} } };
-  document.getElementById('mark-sent')?.addEventListener('click', async () => { await mark(); document.querySelector('.sheet-bg')?.remove(); toast('보낸 걸로 표시했어요'); });
-  document.querySelectorAll('[data-copy]').forEach(el => el.addEventListener('click', async () => {
-    const n = S.notes.find(x => x.id === el.dataset.copy);
-    const text = b ? fillFor(b, n.body) : n.body;
-    const left = (text.match(/\{(손님|방|입실|퇴실|박수|금액|주소|비번|와이파이|와이파이비번)\}/g) || []);
-    await copy(text, left.length ? `복사했어요. ${[...new Set(left)].join(' ')}는 설정에서 방 정보를 넣어 주세요` : `'${n.title}' 복사했어요`);
-    await mark();
-  }));
+  const list = S.notes.filter(fits).sort((x, y) => ((stageKey(y.stage) === st) - (stageKey(x.stage) === st)));
+  const form = sheet('', () => {});
+  const renderBody = () => {
+    const rows = list.map(n => {
+      const gs = st || stageKey(n.stage);
+      const g = b ? smsGuard(b, n, gs) : { locked: false, changed: false, reasons: [], text: n.body };
+      const why = g.reasons.concat(g.changed ? ['보낸 때와 지금 현관 비번이 달라요'] : []);
+      const blocked = g.locked || g.changed;
+      const onStage = stageKey(n.stage) === st && !!st;
+      return `<div class="sms-row"><button type="button" class="list-item" data-copy="${esc(n.id)}" ${blocked ? 'disabled' : ''}>
+          <span class="grow"><span class="t">${esc(n.title)}</span><span class="s">${esc(stageName(n.stage))} · ${esc(String(n.body).slice(0, 30))}…</span>
+          ${why.length ? `<span class="s" style="color:var(--bad)">🔒 ${esc(why.join(' · '))}</span>` : ''}</span>
+          <span class="pill ${onStage ? 'acc' : ''}" style="${onStage ? '' : 'background:var(--chip)'}">${blocked ? '잠김' : '복사'}</span></button>
+        ${g.changed ? `<button type="button" class="chip" data-sms-resend="${esc(n.id)}">새 비번으로 다시 보내기로 확인</button>` : ''}</div>`;
+    }).join('');
+    const sentAt = b && st && b.msgs && b.msgs[st];
+    const skipped = b && st && isSmsSkipped(b.id, st);
+    const statusHtml = b && st ? `<div class="sec-h">이 문자 보냈어요?</div>
+      <div class="g3"><button type="button" class="chip" data-sms-status="sent" aria-pressed="${!!sentAt && !skipped}">보냈어요</button>
+        <button type="button" class="chip" data-sms-status="not" aria-pressed="${!sentAt && !skipped}">아직</button>
+        <button type="button" class="chip" data-sms-status="skip" aria-pressed="${!!skipped}">이번엔 안 보냄</button></div>
+      <span class="hint">${skipped ? '이번엔 안 보내기로 표시했어요 (이 기기에만 기억)' : sentAt ? '보낸 걸로 표시했어요' : '아직 보내지 않았어요'}</span>` : '';
+    form.innerHTML = `<span class="grab"></span><h2>${st ? esc(stageName(st)) : '보낼 안내문자'}</h2>
+      ${b ? `<div class="card" style="padding:12px 14px;gap:2px"><span class="t b">${esc(roomName(b.roomId))} · ${esc(b.guest) || '손님'}</span><span class="s">${platName(b.platform)} · ${mdw(b.checkin)} 입실 → ${mdw(b.checkout)} 퇴실 · 빈칸은 이 예약 정보로 채워져요</span></div>` : ''}
+      ${rows || '<div class="empty">설정 → 안내문자에서 문자를 먼저 만들어 주세요</div>'}
+      ${statusHtml}
+      <button class="btn sec" type="button" data-close>닫기</button>`;
+  };
+  renderBody();
+  form.addEventListener('click', async e => {
+    const resend = e.target.closest('[data-sms-resend]');
+    if (resend){ if (!b || !st) return; await confirmSmsResend(b, st); renderBody(); return; }
+    const sb = e.target.closest('[data-sms-status]');
+    if (sb){ if (!b || !st) return; const ok = await setSmsStatus(b, st, sb.dataset.smsStatus); if (ok){ renderBody(); toast(sb.dataset.smsStatus === 'sent' ? '보냈어요로 표시했어요' : sb.dataset.smsStatus === 'skip' ? '이번엔 안 보내기로 했어요' : '아직 안 보냄으로 두었어요'); } return; }
+    const cp = e.target.closest('[data-copy]');
+    if (cp){
+      const n = S.notes.find(x => x.id === cp.dataset.copy); if (!n) return;
+      const g = b ? smsGuard(b, n, st || stageKey(n.stage)) : { text: n.body, reasons: [], changed: false, locked: false };
+      if (g.locked || g.changed){ toast(g.reasons[0] || (g.changed ? '보낸 때와 현관 비번이 달라요' : '비번을 확인해 주세요')); return; }
+      const text = g.text;
+      const left = (text.match(/\{(손님|방|입실|퇴실|박수|금액|주소|비번|와이파이|와이파이비번)\}/g) || []);
+      await copy(text, left.length ? `복사했어요. ${[...new Set(left)].join(' ')}는 설정에서 방 정보를 넣어 주세요` : `'${n.title}' 복사했어요 · 보냈으면 [보냈어요]를 눌러 주세요`);
+      renderBody();
+      return;
+    }
+  });
+  return form;
+}
+/* 3일차(1-C) ⑨: [보냈어요]/[아직]/[이번엔 안 보냄] — '보냈어요'만 기존 bookings.msgs에 시각을 쓴다 (새 컬럼 없음) */
+async function setSmsStatus(b, stage, status){
+  const st = stageKey(stage);
+  const before = { ...(b.msgs || {}) };
+  const msgs = { ...before };
+  if (status === 'sent') msgs[st] = Date.now(); else delete msgs[st];
+  try {
+    if (status !== 'skip' || (st in before)) await S.db.collection('bookings').doc(b.id).update({ msgs });
+  } catch { toast('저장하지 못했어요. 다시 눌러 주세요'); return false; }
+  b.msgs = msgs;
+  if (status === 'sent'){ const r = roomById(b.roomId) || {}; smsSnapSet(b.id, st, codeTag(r.doorCode)); clearSmsSkip(b.id, st); }
+  else if (status === 'not'){ smsSnapClear(b.id, st); clearSmsSkip(b.id, st); }
+  else if (status === 'skip'){ smsSnapClear(b.id, st); setSmsSkip(b.id, st); }
+  return true;
+}
+async function confirmSmsResend(b, stage){
+  const st = stageKey(stage);
+  const msgs = { ...(b.msgs || {}) };
+  if (st in msgs){
+    delete msgs[st];
+    try { await S.db.collection('bookings').doc(b.id).update({ msgs }); b.msgs = msgs; }
+    catch { toast('저장하지 못했어요. 다시 눌러 주세요'); return false; }
+  }
+  smsSnapClear(b.id, st); clearSmsSkip(b.id, st);
+  toast('새 비번으로 다시 보낼 수 있어요');
+  return true;
 }
 
 let SAMPLE;
@@ -1224,8 +1517,41 @@ function editCleanMemo(id){
     <div class="btns"><button class="btn sec" type="button" data-close>닫기</button><button class="btn" value="save">저장</button></div>`,
   async f => { await S.db.collection('cleanings').doc(id).update({ memo: String(f.get('memo')).trim().slice(0, 1000) }); return '메모를 남겼어요'; });
 }
+/* 3일차(1-C) ⑦: 삭제 확인 모달 — '플랫폼 예약은 취소되지 않아요' + 10초 되돌리기 토스트(restoreBooking → 공용 재확인 경유) */
+function deleteBookingModal(id){
+  const b = S.bookings.find(x => x.id === id); if (!b) return;
+  return sheet(`<h2>예약 삭제</h2>
+    <div class="card" style="padding:14px 16px;gap:4px"><span class="t b">${esc(roomName(b.roomId))} · ${esc(b.guest) || '이름 없음'}</span><span class="s">${platName(b.platform)} · ${mdw(b.checkin)} → ${mdw(b.checkout)} · ${L.diff(b.checkin, b.checkout)}박${b.amount != null ? ` · ${won(b.amount)}` : ''}</span></div>
+    <div class="notice"><b>플랫폼 예약은 취소되지 않아요.</b> 장부에서만 지워지고 ${esc(platName(b.platform))} 예약은 직접 취소해야 해요. 지운 뒤 10초 동안은 되돌릴 수 있어요.</div>
+    <div class="hint err bad"></div>
+    <div class="btns"><button class="btn sec" type="button" data-close>닫기</button><button class="btn danger" value="delete">지우기</button></div>`,
+  async (f, act) => { if (act !== 'delete') return false; return deleteBookingNow(b); });
+}
+async function deleteBookingNow(b){
+  try {
+    const keep = { ...b }; delete keep.id;
+    await S.db.collection('trash').doc(b.id).set({ booking: keep, deletedAt: Date.now(), deletedBy: S.uid });
+    await S.db.collection('bookings').doc(b.id).delete();
+    S.lastDeleted = { id: b.id, booking: keep, deletedAt: Date.now() };
+    logChange(`${roomName(b.roomId)} ${b.guest || ''} ${md(b.checkin)}~${md(b.checkout)} 예약 삭제`);
+    toastUndo('삭제했어요', '되돌리기', () => restoreBooking(b.id), 10000);
+    return '';
+  } catch { throw new Error('지우지 못했어요. 다시 눌러 주세요'); }
+}
+function confirmRestore(id){
+  const t = S.trash.find(x => x.id === id) || (S.lastDeleted && S.lastDeleted.id === id ? S.lastDeleted : null);
+  if (!t || !t.booking){ toast('되살릴 예약을 찾지 못했어요'); return; }
+  const b = t.booking;
+  const form = sheet(`<h2>예약 되살리기</h2>
+    <div class="card" style="padding:14px 16px;gap:4px"><span class="t b">${esc(roomName(b.roomId))} · ${esc(b.guest) || '이름 없음'}</span><span class="s">${platName(b.platform)} · ${mdw(b.checkin)} → ${mdw(b.checkout)} · ${L.diff(b.checkin, b.checkout)}박</span></div>
+    <div class="notice"><b>${esc(platName(b.platform))}</b> 플랫폼의 <b>${md(b.checkin)}~${md(b.checkout)}</b> 날짜가 아직 비어 있는지, 이 예약이 아직 살아 있는지 확인한 뒤 되살려 주세요. 장부에만 다시 들어가요.</div>
+    <div class="hint err bad"></div>
+    <div class="btns"><button class="btn sec" type="button" data-close>닫기</button><button class="btn" type="button" data-restore-go="${esc(id)}">되살리기</button></div>`, () => {});
+  form.addEventListener('click', e => { const go = e.target.closest('[data-restore-go]'); if (go) restoreBooking(id, go); });
+  return form;
+}
 async function restoreBooking(id, btn){
-  const t = S.trash.find(x => x.id === id); if (!t || !t.booking) return;
+  const t = S.trash.find(x => x.id === id) || (S.lastDeleted && S.lastDeleted.id === id ? S.lastDeleted : null); if (!t || !t.booking) return;
   const b = t.booking;
   const clash = S.bookings.find(x => x.roomId === b.roomId && x.checkin < b.checkout && x.checkout > b.checkin);
   if (clash){ toast(`그 날짜에 다른 예약이 있어서 되살릴 수 없어요 (${md(clash.checkin)}~${md(clash.checkout)})`); return; }
@@ -1235,7 +1561,9 @@ async function restoreBooking(id, btn){
     const fresh = await checkOverlapFresh(b, id);
     if (!fresh.ok){ toast(fresh.message); return; }
     await S.db.collection('bookings').doc(id).set(b); await S.db.collection('trash').doc(id).delete();
-    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); renderNow(); toast('예약을 되살렸어요');
+    if (S.lastDeleted && S.lastDeleted.id === id) S.lastDeleted = null;
+    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); renderNow();
+    toast(`예약을 되살렸어요 · ${platName(b.platform)} ${mdw(b.checkin)}~${mdw(b.checkout)} 날짜를 한 번 더 확인해 주세요`);
   }
   catch { toast('되살리지 못했어요. 다시 눌러 주세요'); }
   finally { if (btn) btn.disabled = false; }
@@ -1395,7 +1723,7 @@ function editNote(id){
   sheet(`<h2>안내문자 ${id ? '고치기' : '추가'}</h2>
     <div class="field"><label for="n-title">제목</label><input id="n-title" name="title" value="${esc(n.title)}" placeholder="예: 입실 안내, 와이파이"></div>
     <div class="g2"><div class="field"><label for="n-room">어느 방</label><select id="n-room" name="roomId">${opts([['common','공통'], ...S.rooms.map(r => [r.id, r.name])], n.roomId)}</select></div>
-      <div class="field"><label for="n-stage">언제 보내는 문자</label><select id="n-stage" name="stage">${opts(STAGES, n.stage || '')}</select></div></div>
+      <div class="field"><label for="n-stage">언제 보내는 문자</label><select id="n-stage" name="stage">${opts(STAGES, stageKey(n.stage))}</select></div></div>
     <div class="field"><label for="n-body">내용</label><textarea id="n-body" name="body" style="min-height:200px">${esc(n.body)}</textarea></div>
     <span class="hint">이렇게 쓰면 자동으로 채워져요: {손님} {방} {입실} {퇴실} {박수} {금액} {주소} {비번} {와이파이} {와이파이비번}<br>시점을 정해 두면 그날 '오늘' 화면에 보낼 차례로 떠요.</span>
     <div class="hint err bad"></div>
@@ -1430,10 +1758,14 @@ document.addEventListener('click', async e => {
   switch (act){
     case 'settings': return openSettings();
     case 'go': S.tab = a; store.set('tab', a); render(); window.scrollTo(0, 0); checkVersionFresh(); return;
+    case 't3block': S.blockOpen = true; S.tab = 'today'; renderNow(); setTimeout(() => document.getElementById('block-card')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 30); return;
+    case 't3sms': return smsDueSheet();
+    case 'syncreload': return loadSyncRuns();
+    case 'cleandone': return completeCleaning(a);
     case 'overlaps': return overlapSheet();
     case 'reload': location.reload(); return;
     case 'booking': return editBooking(a === 'new' ? null : a);
-    case 'notes': return pickNote(a, b || '');
+    case 'notes': document.querySelectorAll('.sheet-bg').forEach(x => x.remove()); return pickNote(a, b || '');
     case 'paste': return pasteBooking();
     case 'expense': if (S.tab !== 'money') S.ym = todayStr().slice(0,7); return editExpense(null, a);
     case 'expense-edit': return editExpense(a);
@@ -1452,7 +1784,7 @@ document.addEventListener('click', async e => {
     case 'pickclean': S.cleanSel = a; render(); window.scrollTo(0, 0); return;
     case 'cleanmemo': return editCleanMemo(a);
     case 'csv': return exportCsv();
-    case 'restore': return restoreBooking(a, el);
+    case 'restore': return confirmRestore(a);
     case 'step': {
       const c = S.cleanings.find(x => x.id === a); if (!c) return;
       const i = Number(b); let steps = Array.isArray(c.steps) ? [...c.steps] : [];
@@ -1492,7 +1824,7 @@ document.addEventListener('keydown', e => {
 const _r = render; let rT; render = function(){ clearTimeout(rT); rT = setTimeout(() => { if (document.querySelector('.sheet-bg') || DRAG.on || document.activeElement?.id === 'search') { rT = setTimeout(() => render(), 400); return; } _r(); setPager(); }, 0); };
 /* 시트를 닫은 직후처럼 곧바로 최신 상태를 그려야 할 때 */
 function renderNow(){ clearTimeout(rT); _r(); setPager(); }
-document.addEventListener('toggle', e => { if (e.target && e.target.matches && e.target.matches('details[data-block-details]')) S.blockOpen = e.target.open; }, true);
+document.addEventListener('toggle', e => { if (!e.target || !e.target.matches) return; if (e.target.matches('details[data-block-details]')) S.blockOpen = e.target.open; if (e.target.matches('details[data-today-more]')) S.todayMoreOpen = e.target.open; if (e.target.matches('details[data-clean-overdue]')) S.cleanOverdueOpen = e.target.open; }, true);
 function setPager(){ const p = document.querySelectorAll('.pager button'); p.forEach((b, k) => b.setAttribute('aria-current', String(k === 0))); const r = document.querySelector('.rail'); if (r) r.dispatchEvent(new Event('scroll')); }
 /* 2일차 ⑥: 로드 후 1회 + 화면 복귀(focus/visibilitychange) 시 자동 확인 (5분 쿨다운은 checkVersionFresh 안) */
 checkVersionFresh();
