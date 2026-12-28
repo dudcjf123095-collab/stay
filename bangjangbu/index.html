@@ -183,10 +183,13 @@ details.box .field input,details.box .field select{background:var(--card)}
 /* 1일차: 버전 표기 · 날짜 막기 체크리스트 */
 .top-r{display:flex;align-items:center;gap:8px}
 .ver{font-size:11px;font-weight:600;color:var(--faint);letter-spacing:0;white-space:nowrap}
-details.bc{display:block}
-details.bc summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-details.bc[open] summary{margin-bottom:4px}
-.bc-item{background:var(--card);border-radius:16px;padding:10px 12px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+details.bc{display:block;background:var(--card);border-radius:20px;padding:14px 16px}
+details.bc summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;list-style:none;cursor:pointer}
+details.bc summary::-webkit-details-marker{display:none}
+details.bc summary b{font-size:15px;font-weight:800}
+details.bc summary::after{content:'▾';margin-left:auto;color:var(--sub);font-size:12px;line-height:1;transition:transform .15s}
+details.bc[open] summary::after{transform:rotate(180deg)}
+.bc-item{background:var(--chip);border-radius:16px;padding:10px 12px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
 .bc-head{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;width:100%;text-align:left;min-width:0}
 .bc-head .badge{width:34px;height:34px;border-radius:10px;font-size:13px}
 .bc-when{font-size:14px;font-weight:800;color:var(--accent)}
@@ -688,7 +691,7 @@ function blockTasks(){
   return list.sort((x, y) => x.b.checkout.localeCompare(y.b.checkout) || String(roomName(x.b.roomId)).localeCompare(String(roomName(y.b.roomId))));
 }
 function reqBadge(r){
-  if (!r) return '<span class="pill" style="background:var(--chip);color:var(--sub)">요청 없음</span>';
+  if (!r) return '<span class="pill" style="background:var(--card);color:var(--sub)">요청 없음</span>';
   if (r.done_at || r.status === 'done') return '<span class="pill good">막음 완료</span>';
   if (r.status === 'approved') return `<span class="pill warn" title="요청 ${esc(r.start_date)}~${esc(r.end_date)}">승인됨 · 완료 전</span>`;
   if (r.status === 'pending') return '<span class="pill acc">승인 대기</span>';
@@ -716,7 +719,7 @@ function blockChecklistCard(){
       <div class="bc-plats">${plats.map(p => `<div class="bc-plat"><span class="bc-name" style="color:${pc(p.id)}">${p.name}</span>${reqBadge(p.req)}<button type="button" class="chip bc-btn" disabled title="봇 확인 후 활성화">막았어요</button></div>`).join('')}</div>
     </div>`).join('')}`;
   return `<details class="box bc" data-block-details ${S.blockOpen ? 'open' : ''}>
-    <summary>다른 플랫폼에 막을 날짜 <span class="s">· ${sum}</span></summary>
+    <summary><b>다른 플랫폼에 막을 날짜</b> <span class="s">· ${sum}</span></summary>
     ${body}
   </details>`;
 }
