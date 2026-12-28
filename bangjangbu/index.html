@@ -180,6 +180,20 @@ details.box .field input,details.box .field select{background:var(--card)}
 .mg-c.we{background:color-mix(in srgb,var(--line) 35%,transparent)}
 .mg-c.today{background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .mg-bar{position:absolute;top:5px;height:24px;border:0;border-radius:8px;color:#fff;font-size:11px;font-weight:700;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font-family:inherit}
+/* 1일차: 버전 표기 · 날짜 막기 체크리스트 */
+.top-r{display:flex;align-items:center;gap:8px}
+.ver{font-size:11px;font-weight:600;color:var(--faint);letter-spacing:0;white-space:nowrap}
+details.bc{display:block}
+details.bc summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+details.bc[open] summary{margin-bottom:4px}
+.bc-item{background:var(--card);border-radius:16px;padding:10px 12px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.bc-head{display:flex;align-items:center;gap:10px;border:0;background:none;padding:0;width:100%;text-align:left;min-width:0}
+.bc-head .badge{width:34px;height:34px;border-radius:10px;font-size:13px}
+.bc-when{font-size:14px;font-weight:800;color:var(--accent)}
+.bc-plats{display:flex;flex-direction:column;gap:4px}
+.bc-plat{display:flex;align-items:center;gap:8px}
+.bc-plat .bc-name{font-size:13px;font-weight:700;flex:1;min-width:0}
+.bc-plat .bc-btn{font-size:12px;padding:5px 10px;opacity:.5;cursor:not-allowed}
 </style>
 </head><body>
 
@@ -298,6 +312,12 @@ details.box .field input,details.box .field select{background:var(--card)}
     },
     async signInShared(password) { const { error } = await sb.auth.signInWithPassword({ email: 'home@bangjangbu.app', password }); if (error) throw new Error(error.message); },
     async verifyCode(email, token) { const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' }); if (error) throw new Error(error.message); },
+    /* 날짜 막기 체크리스트: block_requests는 읽기 전용(select만) — 절대 쓰지 않는다 */
+    async loadBlockRequests() {
+      const { data, error } = await sb.from('block_requests').select('id, room_id, platform, start_date, end_date, booking_id, action, status, manual, decided_at, done_at, created_at').order('start_date', { ascending: true });
+      if (error) throw new Error(error.message);
+      return data || [];
+    },
     async signOut() { await sb.auth.signOut(); location.reload(); },
   };
 })();
@@ -389,7 +409,35 @@ const L = (() => {
       const occ = bookings.filter(b => b.checkin <= d && b.checkout > d).length;
       return { d, occ, rate: rooms ? occ / rooms : 0 }; });
   }
-  return { toT, fromT, add, diff, dow, floor100, monthRange, shiftMonth, overlap, rate, quote, periodLabel, month, fill, nightFactors, outlook, HOLIDAYS, VARS };
+  /* 날짜 검증: 없는 날짜(2/30 등) 거부 · 연도 없는 "1/5"는 오늘−60일 이후 첫 날짜로 */
+  function validDate(s){
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s ?? ''))) return false;
+    const [y, m, d] = String(s).split('-').map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }
+  function loosenDate(s, today){
+    const m = String(s ?? '').trim().match(/^(\d{1,2})\s*[\/.\-월]\s*(\d{1,2})\s*일?$/);
+    if (!m) return null;
+    const mo = Number(m[1]), d = Number(m[2]);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    const floor = add(today, -60), y0 = Number(today.slice(0, 4));
+    for (const y of [y0 - 1, y0, y0 + 1, y0 + 2]){
+      const cand = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (validDate(cand) && cand >= floor) return cand;
+    }
+    return null;
+  }
+  function normDate(s, today){
+    const v = String(s ?? '').trim();
+    return validDate(v) ? v : (loosenDate(v, today) || null);
+  }
+  /* 예약 겹침 판정 (반열린 구간 [check_in, check_out)) */
+  const sameSpan = (a, b) => !!(a && b && String(a.roomId) === String(b.roomId) && a.checkin === b.checkin && a.checkout === b.checkout);
+  const clashInRoom = (a, b) => !!(a && b && String(a.roomId) === String(b.roomId) && a.checkin < b.checkout && a.checkout > b.checkin);
+  const otherRoomOnDates = (rec, bookings) => (bookings || []).filter(x => x && String(x.roomId) !== String(rec.roomId) && x.checkin < rec.checkout && x.checkout > rec.checkin);
+  return { toT, fromT, add, diff, dow, floor100, monthRange, shiftMonth, overlap, rate, quote, periodLabel, month, fill, nightFactors, outlook, HOLIDAYS, VARS,
+    validDate, loosenDate, normDate, sameSpan, clashInRoom, otherRoomOnDates };
 })();
 if (typeof module !== 'undefined') module.exports = L;
 </script>
@@ -400,6 +448,9 @@ const PLATS = [
   { id:'jaritalk', name:'자리톡' }, { id:'direct', name:'직거래' },
 ];
 const platName = id => (PLATS.find(p => p.id === id) || {}).name || '기타';
+const APP_VERSION = 'v2026.12.28-d1';
+const pct1 = x => ((Number(x) || 0) * 100).toFixed(1);
+const BLOCK_PLATS = ['33m2', 'liveanywhere', 'zigbang', 'jaritalk'];   // 예약이 온 플랫폼을 뺀 나머지 4곳에 막아야 함 (직거래 제외)
 const pc = id => PLATS.some(p => p.id === id) ? `var(--p-${id})` : 'var(--p-direct)';
 const ROOM_TONES = [['--accent-soft','--accent'],['--good-soft','--good'],['--warn-soft','--warn'],['--chip','--ink']];
 const STEPS = ['퇴실 확인 · 사진 찍기','침구 교체','욕실 · 바닥 청소','비품 채우기'];
@@ -447,6 +498,7 @@ const svg = (k, attrs = '') => `<svg viewBox="0 0 24 24" fill="currentColor" ari
 const S = {
   db: null, admin: false, uid: null, ready: false, offline: false,
   rooms: [], bookings: [], notes: [], cleanings: [], months: {}, app: {}, fixed: [], trash: [], logs: [], search: '',
+  blockReqs: [], blockReqState: 'loading', blockOpen: false,
   loaded: new Set(),
   tab: store.get('tab') || 'today',
   weekStart: null, selDay: todayStr(), calMode: store.get('calMode') || 'month', calYm: todayStr().slice(0,7),
@@ -483,6 +535,16 @@ async function boot(){
   watch('trash', rows => { S.trash = rows.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)); });
   watch('logs', rows => { S.logs = rows.flatMap(r => r.items || []).sort((a, b) => b.at - a.at); });
   SB.live();
+  loadBlockReqs();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadBlockReqs(); });
+}
+/* 날짜 막기 체크리스트용: block_requests는 읽기(select)만 한다 — 쓰기 없음 */
+function loadBlockReqs(){
+  if (!window.SB || !SB.loadBlockRequests){ S.blockReqState = 'error'; render(); return; }
+  if (S.blockReqState !== 'ready') S.blockReqState = 'loading';
+  SB.loadBlockRequests()
+    .then(rows => { S.blockReqs = rows; S.blockReqState = 'ready'; render(); })
+    .catch(() => { S.blockReqState = 'error'; render(); });
 }
 const HOME_EMAIL = 'home@bangjangbu.app';
 function loginScreen(){
@@ -548,7 +610,7 @@ function render(){
   if (S.tab === 'quote' && keepRail !== undefined){ const r = document.querySelector('.rail'); if (r) r.scrollLeft = keepRail; }
 }
 function header(sub){
-  return `<div class="top"><span class="date">${sub}</span>${S.admin ? `<button class="icon-btn" data-act="settings" aria-label="설정">${svg('gear')}</button>` : ''}</div>`;
+  return `<div class="top"><span class="date">${sub}</span><span class="top-r"><span class="ver" title="화면 버전">${APP_VERSION}</span>${S.admin ? `<button class="icon-btn" data-act="settings" aria-label="설정">${svg('gear')}</button>` : ''}</span></div>`;
 }
 const todayLabel = () => { const t = todayStr(); return `${+t.slice(5,7)}월 ${+t.slice(8,10)}일 ${DOW[L.dow(t)]}요일`; };
 
@@ -576,7 +638,8 @@ function vToday(){
     ${rest.length ? `<div class="card tight">${rest.map(x => `<button class="list-item" data-act="${x.act}"><span class="badge ${x.tone}">${esc(x.badge)}</span><span class="grow"><span class="t">${esc(x.title)}</span><span class="s">${x.sub}</span></span><span class="chev">›</span></button>`).join('')}</div>` : ''}
     <div class="card"><div class="row"><span class="grow"><span class="s" style="font-weight:600;font-size:14px">지금 손님 있는 방</span><span style="font-size:22px;font-weight:800">${S.rooms.length}개 중 ${occ}개</span></span>
       <span class="occ">${S.rooms.map((r, i) => `<span class="${i < occ ? 'on' : ''}"></span>`).join('')}</span></div>
-      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px"><span class="s" style="font-size:14px;font-weight:600">${+ym.slice(5)}월 가동률</span><b class="num">${Math.round(monthCalc(ym).occ * 100)}%</b></div></div>
+      <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:12px"><span class="s" style="font-size:14px;font-weight:600">${+ym.slice(5)}월 가동률</span><b class="num">${pct1(monthCalc(ym).occ)}%</b></div></div>
+    ${blockChecklistCard()}
     <div class="btns"><button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button><button class="btn sec" data-act="paste">알림 붙여넣어 등록</button></div>`;
 }
 
@@ -608,8 +671,54 @@ function vMonth(){
     <div class="card" style="padding:12px 0 12px 12px;gap:8px">
       <div class="mg" id="mg"><div class="mg-row mg-head"><span class="mg-rn"></span><div class="mg-track" style="width:${n * W}px;display:flex">${head}</div></div>${S.rooms.length ? rows : '<div class="empty">설정에서 방을 먼저 넣어 주세요</div>'}</div>
       <div class="legend" style="padding-right:12px">${PLATS.map(p => `<span style="color:var(--p-${p.id})">● ${p.name}</span>`).join('')}</div>
-      <span class="s" style="padding-right:12px">옆으로 밀어서 날짜를 보고, 막대를 누르면 예약을 열어요 · 이번 달 가동률 ${m.occ}%</span>
+      <span class="s" style="padding-right:12px">옆으로 밀어서 날짜를 보고, 막대를 누르면 예약을 열어요 · 이번 달 가동률 ${pct1(m.occ)}%</span>
     </div>`;
+}
+/* 날짜 막기 체크리스트 (읽기 전용): 지난 날짜(check_out <= 오늘) 제외, 예약이 온 플랫폼을 뺀 나머지 4곳 */
+function blockTasks(){
+  const t = todayStr(), list = [];
+  for (const b of S.bookings){
+    if (!b.checkout || b.checkout <= t) continue;
+    const reqs = S.blockReqs || [];
+    const plats = BLOCK_PLATS.filter(p => p !== b.platform).map(p => ({ id: p, name: platName(p),
+      req: reqs.find(r => r.action !== 'unblock' && !r.manual && String(r.room_id) === String(b.roomId) && r.platform === p
+        && (r.booking_id === b.id || (r.booking_id == null && r.start_date < b.checkout && r.end_date > b.checkin))) || null }));
+    list.push({ b, label: `${md(L.add(b.checkout, -1))} 밤까지 막기 (${md(b.checkout)} 퇴실)`, plats });
+  }
+  return list.sort((x, y) => x.b.checkout.localeCompare(y.b.checkout) || String(roomName(x.b.roomId)).localeCompare(String(roomName(y.b.roomId))));
+}
+function reqBadge(r){
+  if (!r) return '<span class="pill" style="background:var(--chip);color:var(--sub)">요청 없음</span>';
+  if (r.done_at || r.status === 'done') return '<span class="pill good">막음 완료</span>';
+  if (r.status === 'approved') return `<span class="pill warn" title="요청 ${esc(r.start_date)}~${esc(r.end_date)}">승인됨 · 완료 전</span>`;
+  if (r.status === 'pending') return '<span class="pill acc">승인 대기</span>';
+  if (r.status === 'failed') return '<span class="pill bad">실패</span>';
+  return `<span class="pill" style="background:var(--chip)">${esc(r.status || '요청 있음')}</span>`;
+}
+function blockChecklistCard(){
+  const tasks = blockTasks();
+  const nPlat = tasks.reduce((s, x) => s + x.plats.length, 0);
+  const nReq = tasks.reduce((s, x) => s + x.plats.filter(p => p.req).length, 0);
+  const st = S.blockReqState;
+  const sum = st === 'error' ? '불러오지 못했어요'
+    : st === 'ready' ? (tasks.length ? `예약 ${tasks.length}건 · 막을 곳 ${nPlat}곳` + (nReq ? ` · 요청 있음 ${nReq}곳` : '') : '막을 날짜 없음')
+    : '불러오는 중…';
+  let body;
+  if (st === 'error') body = `<div class="notice" style="margin-top:8px">불러오지 못했어요. <button type="button" class="chip" data-act="blockreload">다시 불러오기</button></div>`;
+  else if (st !== 'ready') body = '<div class="empty">불러오는 중…</div>';
+  else if (!tasks.length) body = '<div class="empty">지난 날짜를 뺀 예약이 없어 막을 날짜가 없어요</div>';
+  else body = `<span class="hint" style="display:block;margin-top:6px">읽기 전용 목록이에요. 봇 코드 확인 전이라 [막았어요] 버튼은 아직 눌리지 않아요.</span>
+    ${tasks.map(({ b, label, plats }) => `<div class="bc-item">
+      <button type="button" class="bc-head" data-act="booking:${esc(b.id)}"><span class="badge" style="background:${pc(b.platform)};color:#fff">${esc(String(roomName(b.roomId)).replace('호',''))}</span>
+        <span class="grow"><span class="t" style="font-size:15px">${esc(b.guest) || '이름 없음'} <span class="s" style="font-weight:600">${platName(b.platform)}</span></span>
+        <span class="s">${mdw(b.checkin)} → ${mdw(b.checkout)}</span></span><span class="chev">›</span></button>
+      <div class="bc-when">${esc(label)}</div>
+      <div class="bc-plats">${plats.map(p => `<div class="bc-plat"><span class="bc-name" style="color:${pc(p.id)}">${p.name}</span>${reqBadge(p.req)}<button type="button" class="chip bc-btn" disabled title="봇 확인 후 활성화">막았어요</button></div>`).join('')}</div>
+    </div>`).join('')}`;
+  return `<details class="box bc" data-block-details ${S.blockOpen ? 'open' : ''}>
+    <summary>다른 플랫폼에 막을 날짜 <span class="s">· ${sum}</span></summary>
+    ${body}
+  </details>`;
 }
 function vCal(){
   const modeBar = `<div class="seg" role="tablist" style="display:flex;gap:6px;margin:4px 0 10px"><button class="chip" data-act="calmode:month" aria-pressed="${S.calMode === 'month'}">월 달력</button><button class="chip" data-act="calmode:week" aria-pressed="${S.calMode !== 'month'}">주간</button></div>`;
@@ -617,7 +726,7 @@ function vCal(){
     const [y, m] = [S.calYm.slice(0,4), +S.calYm.slice(5,7)];
     return `${header(`${y}년 ${m}월`)}
     <div class="search"><input type="search" id="search" placeholder="손님 이름·전화·메모로 예약 찾기" value="${esc(S.search || '')}" aria-label="예약 검색"><div id="search-res">${searchResults()}</div></div>
-    ${modeBar}${vMonth()}${nowStaying()}
+    ${modeBar}${vMonth()}${blockChecklistCard()}${nowStaying()}
     <button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button>`;
   }
   return vWeek(modeBar);
@@ -652,6 +761,7 @@ function vWeek(modeBar){
       <div class="ev"><span class="tm" style="color:var(--sub)">빈방</span><span class="t">${freeRooms.length ? freeRooms.map(r => esc(r.name)).join(' · ') : '없음 (만실)'}</span></div>
       ${freeRooms.length ? `<button class="btn sec" data-act="quoteFrom:${sd}" style="margin-top:8px">${mdw(sd)}부터 견적 만들기</button>` : ''}
     </div>
+    ${blockChecklistCard()}
     ${nowStaying()}
     <button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button>`;
 }
@@ -761,7 +871,7 @@ function vClean(){
   const list = S.cleanings.filter(c => c.date >= L.add(t, -2)).sort((a, b) => a.date.localeCompare(b.date) || String(a.roomName).localeCompare(String(b.roomName)));
   const pending = list.filter(c => !c.done);
   const cur = list.find(c => c.id === S.cleanSel) || pending[0];
-  const head = S.admin ? header('청소') : `<div class="top"><span class="date">${todayLabel()} · 청소</span></div>`;
+  const head = S.admin ? header('청소') : `<div class="top"><span class="date">${todayLabel()} · 청소</span><span class="top-r"><span class="ver">${APP_VERSION}</span></span></div>`;
   if (!cur) return `${head}<h1>예정된 청소가<br><em>없어요</em></h1><div class="card"><div class="empty">퇴실이 잡히면 여기에 자동으로 생겨요</div></div>`;
   const steps = Array.isArray(cur.steps) ? cur.steps : [];
   const doneN = cur.done ? STEPS.length : steps.length;
@@ -819,7 +929,7 @@ function vMoney(){
       <span><span class="s">수수료</span><b class="num">${man(m.fee)}</b></span>
       <span><span class="s">나간 돈</span><b class="num">${man(m.fixedSum + m.varSum)}</b></span></div>
       ${m.missing.length ? `<div class="notice">받는 금액이 비어 있는 예약 ${m.missing.length}건은 빠져 있어요. <button class="chip" data-act="booking:${m.missing[0].id}" style="margin-left:4px">입력하기</button></div>` : ''}
-      <div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><span class="t" style="font-size:14px">가동률 <span class="s">방 ${S.rooms.length}개 · ${m.nights}박</span></span><b class="num">${Math.round(m.occ * 100)}%</b></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><span class="t" style="font-size:14px">가동률 <span class="s">방 ${S.rooms.length}개 · ${m.nights}박</span></span><b class="num">${pct1(m.occ)}%</b></div>
         <div class="bar"><i style="width:${Math.min(100, m.occ * 100).toFixed(1)}%;background:var(--accent)"></i></div></div>
       <span class="s">예약 금액은 그 달에 묵은 날 수만큼 나눠 넣어요</span></div>
     <div class="card" hidden><div class="row" style="justify-content:space-between"><h2>앞으로 14일 가동률</h2><b class="num">${Math.round(L.outlook(todayStr(), 14, S.rooms.length, S.bookings).reduce((s, x) => s + x.rate, 0) / 14 * 100)}%</b></div>
@@ -842,58 +952,87 @@ function vMoney(){
 function sheet(html, onSubmit){
   const bg = document.createElement('div'); bg.className = 'sheet-bg';
   bg.innerHTML = `<form class="sheet" novalidate><span class="grab"></span>${html}</form>`;
-  bg.addEventListener('click', e => { if (e.target === bg) bg.remove(); });
+  bg.addEventListener('click', e => { if (e.target === bg) { bg.remove(); renderNow(); } });
   const form = bg.querySelector('form');
   form.addEventListener('submit', async e => {
     e.preventDefault(); const btn = e.submitter; if (btn) btn.disabled = true;
-    try { const msg = await onSubmit(new FormData(form), btn?.value, form); if (msg !== false){ bg.remove(); if (msg) toast(msg); } else if (btn) btn.disabled = false; }
+    try { const msg = await onSubmit(new FormData(form), btn?.value, form); if (msg !== false){ bg.remove(); renderNow(); if (msg) toast(msg); } else if (btn) btn.disabled = false; }
     catch (err) { const h = form.querySelector('.err'); if (h) h.textContent = err.message || '저장하지 못했어요. 다시 눌러 주세요'; if (btn) btn.disabled = false; }
   });
-  form.addEventListener('click', e => { if (e.target.closest('[data-close]')) bg.remove(); });
+  form.addEventListener('click', e => {
+    if (e.target.closest('[data-close]')) { bg.remove(); renderNow(); return; }
+    const ob = e.target.closest('[data-open-booking]');
+    if (ob) { bg.remove(); renderNow(); editBooking(ob.dataset.openBooking); }
+  });
   document.body.appendChild(bg);
   return form;
 }
 const opts = (pairs, v) => pairs.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 function editBooking(id, preset = {}){
-  const b = id ? S.bookings.find(x => x.id === id) : { roomId: S.rooms[0]?.id, platform: 'direct', checkin: todayStr(), checkout: L.add(todayStr(), 6), ...preset };
+  const b = id ? S.bookings.find(x => x.id === id) : { roomId: '', platform: '', checkin: todayStr(), checkout: L.add(todayStr(), 6), ...preset };
   if (!b) return;
   const form = sheet(`<h2>${id ? '예약 정보' : '예약 등록'}</h2>
-    <div class="g2"><div class="field"><label for="b-room">방</label><select id="b-room" name="roomId">${opts(S.rooms.map(r => [r.id, r.name]), b.roomId)}</select></div>
-      <div class="field"><label for="b-plat">플랫폼</label><select id="b-plat" name="platform">${opts(PLATS.map(p => [p.id, p.name]), b.platform)}</select></div>
+    <div class="g2"><div class="field"><label for="b-room">방</label><select id="b-room" name="roomId">${opts([['', '방을 선택하세요'], ...S.rooms.map(r => [r.id, r.name])], b.roomId)}</select></div>
+      <div class="field"><label for="b-plat">플랫폼</label><select id="b-plat" name="platform">${opts([['', '플랫폼을 선택하세요'], ...PLATS.map(p => [p.id, p.name])], b.platform)}</select></div>
       <div class="field"><label for="b-ci">체크인</label><input id="b-ci" type="date" name="checkin" value="${b.checkin}"></div>
       <div class="field"><label for="b-co">체크아웃</label><input id="b-co" type="date" name="checkout" value="${b.checkout}"></div>
       <div class="field"><label for="b-guest">게스트</label><input id="b-guest" name="guest" value="${esc(b.guest)}" placeholder="이름"></div>
       <div class="field"><label for="b-phone">연락처</label><input id="b-phone" name="phone" value="${esc(b.phone)}" placeholder="선택" inputmode="tel"></div></div>
     <div class="field"><label for="b-amt">받는 금액 (원)</label><input id="b-amt" name="amount" inputmode="numeric" value="${b.amount ?? ''}" placeholder="비워 두면 '금액 입력 필요'로 남아요"></div>
     <div class="hint" id="b-hint"></div>
+    <div class="hint" id="b-warn" style="color:var(--warn)"></div>
     <div class="field"><label for="b-memo">메모</label><textarea id="b-memo" name="memo" style="min-height:70px">${esc(b.memo)}</textarea></div>
     <div class="hint err bad"></div>
     <div class="btns">${id ? `<button class="btn danger" value="delete">예약 삭제</button>` : `<button class="btn sec" type="button" data-close>닫기</button>`}<button class="btn" value="save">저장</button></div>`,
-  async (f, act) => {
+  async (f, act, frm) => {
+    const errBox = frm.querySelector('.err'); if (errBox) errBox.innerHTML = '';
     if (act === 'delete'){
       const keep = { ...b }; delete keep.id;
       await S.db.collection('trash').doc(id).set({ booking: keep, deletedAt: Date.now(), deletedBy: S.uid });
       await S.db.collection('bookings').doc(id).delete();
       logChange(`${roomName(b.roomId)} ${b.guest || ''} ${md(b.checkin)}~${md(b.checkout)} 예약 삭제`);
-      return '예약을 지웠어요. 설정 → 지운 예약에서 되살릴 수 있어요'; }
+      return `예약을 지웠어요 (${roomName(b.roomId)} ${md(b.checkin)}~${md(b.checkout)}). 설정 → 지운 예약에서 되살릴 수 있어요`; }
     const rec = { roomId: f.get('roomId'), platform: f.get('platform'), checkin: f.get('checkin'), checkout: f.get('checkout'),
       guest: f.get('guest').trim(), phone: f.get('phone').trim(), amount: toInt(f.get('amount')), memo: f.get('memo').trim() };
-    if (!rec.roomId) throw new Error('설정에서 방을 먼저 넣어 주세요');
-    if (!rec.checkin || !rec.checkout || rec.checkout <= rec.checkin) throw new Error('체크아웃은 체크인보다 뒤여야 해요');
-    const clash = S.bookings.find(x => x.id !== id && x.roomId === rec.roomId && x.checkin < rec.checkout && x.checkout > rec.checkin);
+    if (!rec.roomId) throw new Error('방을 선택하세요');
+    if (!S.rooms.some(r => String(r.id) === String(rec.roomId))) throw new Error('방을 선택하세요');
+    if (!rec.platform || !PLATS.some(p => p.id === rec.platform)) throw new Error('플랫폼을 선택하세요');
+    if (!L.validDate(rec.checkin) || !L.validDate(rec.checkout)) throw new Error('없는 날짜예요. 달력에 있는 날짜를 골라 주세요');
+    if (rec.checkout <= rec.checkin) throw new Error('체크아웃은 체크인보다 뒤여야 해요');
+    const others = S.bookings.filter(x => x.id !== id);
+    const same = others.find(x => L.sameSpan(x, rec));
+    if (same){
+      errBox.innerHTML = `같은 방·같은 날짜 예약이 이미 있어요 (${esc(roomName(same.roomId))} ${esc(same.guest) || platName(same.platform)} ${md(same.checkin)}~${md(same.checkout)}). 이미 등록된 예약 같아요. <button type="button" class="chip" data-open-booking="${esc(same.id)}">기존 예약 열기</button>`;
+      return false; }
+    const clash = others.find(x => L.clashInRoom(x, rec));
     if (clash) throw new Error(`${roomName(rec.roomId)}에 겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})`);
     if (id){ const keep = { ...b }; delete keep.id; await S.db.collection('bookings').doc(id).set({ ...keep, ...rec, updatedAt: Date.now() });
       logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 수정`); }
     else { await S.db.collection('bookings').add({ ...rec, createdAt: Date.now(), createdBy: S.uid });
       logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 등록 (${platName(rec.platform)})`); }
-    return '저장했어요';
+    return `${roomName(rec.roomId)} ${md(rec.checkin)}~${md(rec.checkout)} · ${L.diff(rec.checkin, rec.checkout)}박 저장됐어요`;
   });
   const hint = () => {
-    const r = roomById(form.roomId.value), n = L.diff(form.checkin.value || todayStr(), form.checkout.value || todayStr());
-    form.querySelector('#b-hint').textContent = r && n > 0 ? `${n}박 기본 계산 ${won(L.quote(r, n, qo({ platform: form.platform.value, ci: form.checkin.value })).net)} (할인 전, 청소비 제외)` : '';
+    const r = roomById(form.roomId.value), ci = form.checkin.value, co = form.checkout.value;
+    const n = L.diff(ci || todayStr(), co || todayStr());
+    const okDates = L.validDate(ci) && L.validDate(co) && co > ci;
+    form.querySelector('#b-hint').textContent = r && okDates ? `${n}박 기본 계산 ${won(L.quote(r, n, qo({ platform: form.platform.value, ci })).net)} (할인 전, 청소비 제외)` : '';
+    const warn = [];
+    if (okDates && form.roomId.value){
+      const rec = { roomId: form.roomId.value, checkin: ci, checkout: co };
+      const others = S.bookings.filter(x => x.id !== id);
+      const dup = others.find(x => L.sameSpan(x, rec));
+      if (dup) warn.push(`같은 방·같은 날짜 예약이 이미 있어요 (${roomName(dup.roomId)} ${dup.guest || platName(dup.platform)} ${md(dup.checkin)}~${md(dup.checkout)})`);
+      const cl = others.find(x => L.clashInRoom(x, rec));
+      if (cl && (!dup || cl.id !== dup.id)) warn.push(`${roomName(rec.roomId)}에 겹치는 예약이 있어요 (${platName(cl.platform)} ${md(cl.checkin)}~${md(cl.checkout)})`);
+      const other = L.otherRoomOnDates(rec, others);
+      if (other.length) warn.push(`다른 방에 같은 날짜 예약이 있어요: ${other.slice(0, 3).map(x => `${roomName(x.roomId)} ${x.guest || platName(x.platform)} ${md(x.checkin)}~${md(x.checkout)}`).join(', ')}${other.length > 3 ? ` 외 ${other.length - 3}건` : ''} (그대로 저장할 수 있어요)`);
+    }
+    if (L.validDate(ci) && ci < todayStr()) warn.push('지난 날짜예요');
+    form.querySelector('#b-warn').textContent = warn.join(' · ');
   };
-  form.addEventListener('input', hint); hint();
+  form.addEventListener('input', hint); form.addEventListener('change', hint); hint();
 }
 
 function pickNote(bookingId, stage = ''){
@@ -948,8 +1087,10 @@ ${text.slice(0, 4000)}
       return false;
     }
     frm.closest('.sheet-bg').remove();
-    editBooking(null, { roomId: room?.id || S.rooms[0]?.id, platform: PLATS.some(p => p.id === j.platform) ? j.platform : 'direct',
-      checkin: /^\d{4}-\d{2}-\d{2}$/.test(j.checkin || '') ? j.checkin : today, checkout: /^\d{4}-\d{2}-\d{2}$/.test(j.checkout || '') ? j.checkout : L.add(today, 6),
+    const ci = L.normDate(j.checkin, today) || today;
+    const co0 = L.normDate(j.checkout, today);
+    editBooking(null, { roomId: room?.id || '', platform: PLATS.some(p => p.id === j.platform) ? j.platform : '',
+      checkin: ci, checkout: co0 && co0 > ci ? co0 : L.add(ci, 6),
       guest: String(j.guest || ''), phone: String(j.phone || ''), amount: Number.isFinite(Number(j.amount)) && j.amount !== null ? Math.round(Number(j.amount)) : null });
     toast(room ? 'AI가 채웠어요. 확인하고 저장해 주세요' : '방을 못 찾았어요. 방을 골라 주세요');
     return false;
@@ -970,7 +1111,7 @@ async function restoreBooking(id){
   const clash = S.bookings.find(x => x.roomId === b.roomId && x.checkin < b.checkout && x.checkout > b.checkin);
   if (clash){ toast(`그 날짜에 다른 예약이 있어서 되살릴 수 없어요 (${md(clash.checkin)}~${md(clash.checkout)})`); return; }
   try { await S.db.collection('bookings').doc(id).set(b); await S.db.collection('trash').doc(id).delete();
-    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); toast('예약을 되살렸어요'); }
+    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); renderNow(); toast('예약을 되살렸어요'); }
   catch { toast('되살리지 못했어요. 다시 눌러 주세요'); }
 }
 let DL;
@@ -1195,6 +1336,7 @@ document.addEventListener('click', async e => {
       return;
     }
     case 'month': S.ym = L.shiftMonth(S.ym, Number(a)); render(); return;
+    case 'blockreload': return loadBlockReqs();
   }
 });
 document.addEventListener('input', e => {
@@ -1220,6 +1362,9 @@ document.addEventListener('keydown', e => {
 
 /* 화면이 바뀌면 다시 그림 (데이터 변경은 관찰자가 render 호출) */
 const _r = render; let rT; render = function(){ clearTimeout(rT); rT = setTimeout(() => { if (document.querySelector('.sheet-bg') || DRAG.on || document.activeElement?.id === 'search') { rT = setTimeout(() => render(), 400); return; } _r(); setPager(); }, 0); };
+/* 시트를 닫은 직후처럼 곧바로 최신 상태를 그려야 할 때 */
+function renderNow(){ clearTimeout(rT); _r(); setPager(); }
+document.addEventListener('toggle', e => { if (e.target && e.target.matches && e.target.matches('details[data-block-details]')) S.blockOpen = e.target.open; }, true);
 function setPager(){ const p = document.querySelectorAll('.pager button'); p.forEach((b, k) => b.setAttribute('aria-current', String(k === 0))); const r = document.querySelector('.rail'); if (r) r.dispatchEvent(new Event('scroll')); }
 boot();
 </script>
