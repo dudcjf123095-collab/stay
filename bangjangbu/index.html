@@ -197,6 +197,14 @@ details.bc[open] summary::after{transform:rotate(180deg)}
 .bc-plat{display:flex;align-items:center;gap:8px}
 .bc-plat .bc-name{font-size:13px;font-weight:700;flex:1;min-width:0}
 .bc-plat .bc-btn{font-size:12px;padding:5px 10px;opacity:.5;cursor:not-allowed}
+/* 2일차: 겹침 최상단 1줄 배너 · 새 버전 배너 · 겹침 목록 */
+.ov-banner,.ver-banner{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:16px;padding:12px 14px;font-weight:800;font-size:15px;text-align:left;line-height:1.35}
+.ov-banner{background:var(--bad-soft);color:var(--bad)}
+.ov-banner .chev{margin-left:auto;color:var(--bad);font-size:20px}
+.ver-banner{background:var(--accent-soft);color:var(--accent);justify-content:center}
+.ov-pair{background:var(--chip);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.ov-row{display:flex;align-items:center;gap:10px;border:0;background:var(--card);border-radius:12px;padding:10px 12px;width:100%;text-align:left;min-width:0}
+.ov-row .badge{width:34px;height:34px;border-radius:10px;font-size:13px}
 </style>
 </head><body>
 
@@ -321,6 +329,14 @@ details.bc[open] summary::after{transform:rotate(180deg)}
       if (error) throw new Error(error.message);
       return data || [];
     },
+    /* 2일차: 저장 직전 겹침 재확인용 — 활성 예약 최소 컬럼만 SELECT (쓰기 없음) */
+    async fetchActiveBookingsFresh() {
+      const { data, error } = await sb.from('bookings')
+        .select('id, room_id, platform, check_in, check_out, guest')
+        .eq('status', 'active');
+      if (error) throw new Error(error.message || 'bookings reload failed');
+      return (data || []).map(r => ({ id: r.id, roomId: String(r.room_id), platform: r.platform, checkin: r.check_in, checkout: r.check_out, guest: r.guest }));
+    },
     async signOut() { await sb.auth.signOut(); location.reload(); },
   };
 })();
@@ -439,8 +455,27 @@ const L = (() => {
   const sameSpan = (a, b) => !!(a && b && String(a.roomId) === String(b.roomId) && a.checkin === b.checkin && a.checkout === b.checkout);
   const clashInRoom = (a, b) => !!(a && b && String(a.roomId) === String(b.roomId) && a.checkin < b.checkout && a.checkout > b.checkin);
   const otherRoomOnDates = (rec, bookings) => (bookings || []).filter(x => x && String(x.roomId) !== String(rec.roomId) && x.checkin < rec.checkout && x.checkout > rec.checkin);
+  /* 2일차: 같은 방 활성 예약 겹침 쌍 계산 (반열린 [check_in, check_out), 다른 달 걸침 포함) */
+  const isActiveBooking = b => !!b && (b.status === undefined || b.status === null || b.status === 'active');
+  function overlapPairs(bookings){
+    const list = (bookings || []).filter(isActiveBooking).filter(b => b.roomId !== undefined && b.roomId !== null && b.roomId !== '' && b.checkin && b.checkout && b.checkin < b.checkout);
+    const pairs = [];
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++){
+      const a = list[i], b = list[j];
+      if (String(a.roomId) !== String(b.roomId)) continue;
+      if (a.checkin < b.checkout && a.checkout > b.checkin) pairs.push({ a, b, same: a.checkin === b.checkin && a.checkout === b.checkout });
+    }
+    pairs.sort((x, y) => String(x.a.roomId).localeCompare(String(y.a.roomId)) || String(x.a.checkin).localeCompare(String(y.a.checkin)) || String(x.a.checkout).localeCompare(String(y.a.checkout)));
+    return pairs;
+  }
+  function overlapLabel(pairs){
+    const n = (pairs || []).length;
+    if (!n) return '';
+    const same = pairs.some(p => p.same);
+    return `⛔ 예약 겹침 ${n}건${same ? ' · 같은 예약인가요?' : ''} → 확인`;
+  }
   return { toT, fromT, add, diff, dow, floor100, monthRange, shiftMonth, overlap, rate, quote, periodLabel, month, fill, nightFactors, outlook, HOLIDAYS, VARS,
-    validDate, loosenDate, normDate, sameSpan, clashInRoom, otherRoomOnDates };
+    validDate, loosenDate, normDate, sameSpan, clashInRoom, otherRoomOnDates, overlapPairs, overlapLabel };
 })();
 if (typeof module !== 'undefined') module.exports = L;
 </script>
@@ -451,7 +486,7 @@ const PLATS = [
   { id:'jaritalk', name:'자리톡' }, { id:'direct', name:'직거래' },
 ];
 const platName = id => (PLATS.find(p => p.id === id) || {}).name || '기타';
-const APP_VERSION = 'v2026.12.28-d1';
+const APP_VERSION = 'v2026.12.28-d2';
 const pct1 = x => ((Number(x) || 0) * 100).toFixed(1);
 const BLOCK_PLATS = ['33m2', 'liveanywhere', 'zigbang', 'jaritalk'];   // 예약이 온 플랫폼을 뺀 나머지 4곳에 막아야 함 (직거래 제외)
 const pc = id => PLATS.some(p => p.id === id) ? `var(--p-${id})` : 'var(--p-direct)';
@@ -501,7 +536,7 @@ const svg = (k, attrs = '') => `<svg viewBox="0 0 24 24" fill="currentColor" ari
 const S = {
   db: null, admin: false, uid: null, ready: false, offline: false,
   rooms: [], bookings: [], notes: [], cleanings: [], months: {}, app: {}, fixed: [], trash: [], logs: [], search: '',
-  blockReqs: [], blockReqState: 'loading', blockOpen: false,
+  blockReqs: [], blockReqState: 'loading', blockOpen: false, updateAvailable: false,
   loaded: new Set(),
   tab: store.get('tab') || 'today',
   weekStart: null, selDay: todayStr(), calMode: store.get('calMode') || 'month', calYm: todayStr().slice(0,7),
@@ -601,13 +636,56 @@ async function reconcile(){
 
 /* ───── 화면 ───── */
 const TABS = [['today','오늘'],['cal','달력'],['quote','견적'],['clean','청소'],['money','정산']];
+/* 2일차 ④: 같은 방 예약 겹침 최상단 1줄 배너 — 겹침 0건이면 렌더하지 않음 */
+function overlapBanner(){
+  const pairs = L.overlapPairs(S.bookings);
+  if (!pairs.length) return '';
+  return `<button type="button" class="ov-banner" data-act="overlaps" aria-label="예약 겹침 확인">${esc(L.overlapLabel(pairs))}<span class="chev">›</span></button>`;
+}
+function overlapSheet(){
+  const pairs = L.overlapPairs(S.bookings);
+  if (!pairs.length){ toast('겹치는 예약이 없어요'); render(); return; }
+  const row = b => `<button type="button" class="ov-row" data-open-booking="${esc(b.id)}"><span class="badge" style="background:${pc(b.platform)};color:#fff">${esc(String(roomName(b.roomId)).replace('호',''))}</span><span class="grow"><span class="t">${esc(b.guest) || '이름 없음'} <span class="s" style="font-weight:600;color:${pc(b.platform)}">${platName(b.platform)}</span></span><span class="s">${mdw(b.checkin)} → ${mdw(b.checkout)} · ${L.diff(b.checkin, b.checkout)}박</span></span><span class="chev">›</span></button>`;
+  const jumpYm = String(pairs[0].a.checkin || todayStr()).slice(0, 7);
+  const form = sheet(`<h2>예약 겹침 ${pairs.length}건${pairs.some(p => p.same) ? ' · 같은 예약인가요?' : ''}</h2>
+    <span class="hint">같은 방에 날짜가 겹치는 예약이 있어요. 손님이 오기 전에 꼭 확인해 주세요.</span>
+    <div style="display:flex;flex-direction:column;gap:8px">${pairs.map(p => `<div class="ov-pair">${p.same ? '<span class="pill bad">같은 예약인가요?</span>' : ''}${row(p.a)}${row(p.b)}</div>`).join('')}</div>
+    <div class="btns"><button type="button" class="btn sec" data-close>닫기</button><button type="button" class="btn" data-overlap-jump="${esc(jumpYm)}">달력에서 보기</button></div>`, () => {});
+  form.addEventListener('click', e => {
+    const j = e.target.closest('[data-overlap-jump]'); if (!j) return;
+    S.tab = 'cal'; store.set('tab', 'cal'); S.calMode = 'month'; store.set('calMode', 'month'); S.calYm = j.dataset.overlapJump;
+    document.querySelector('.sheet-bg')?.remove(); renderNow(); window.scrollTo(0, 0);
+  });
+}
+/* 2일차 ⑥: 새 버전 배너 (version.json 자동 감지) */
+const VER_CHECK = { last: 0, cooldownMs: 5 * 60 * 1000, pending: false };
+async function checkVersionFresh(force = false){
+  const now = Date.now();
+  if (!force && VER_CHECK.last && now - VER_CHECK.last < VER_CHECK.cooldownMs) return S.updateAvailable;
+  if (VER_CHECK.pending) return S.updateAvailable;
+  VER_CHECK.pending = true; VER_CHECK.last = now;
+  try {
+    const res = await fetch(`./version.json?t=${now}`, { cache: 'no-store' });
+    if (!res || !res.ok) return S.updateAvailable;
+    const j = await res.json();
+    const remote = j && typeof j.version === 'string' ? j.version : '';
+    S.updateAvailable = !!remote && remote !== APP_VERSION;
+    render();
+    return S.updateAvailable;
+  } catch { return S.updateAvailable; }   // 조회 실패는 조용히 무시
+  finally { VER_CHECK.pending = false; }
+}
+function versionBanner(){
+  return S.updateAvailable ? `<button type="button" class="ver-banner" data-act="reload">새 버전 있어요 · 새로고침</button>` : '';
+}
 function render(){
   if (!S.ready) return;
   const tabs = S.admin ? TABS : [['clean','청소']];
   if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
   const view = { today: vToday, cal: vCal, quote: vQuote, clean: vClean, money: vMoney }[S.tab]();
   const keepRail = document.querySelector('.rail')?.scrollLeft;
-  $app.innerHTML = `<div class="wrap">${view}</div>
+  const banners = `${versionBanner()}${S.admin ? overlapBanner() : ''}`;
+  $app.innerHTML = `<div class="wrap">${banners}${view}</div>
     <nav class="tabs" aria-label="메뉴"><div class="in" style="--n:${tabs.length}">${tabs.map(([k, l]) =>
       `<button data-go="${k}" aria-current="${S.tab === k ? 'page' : 'false'}">${svg(k)}${l}</button>`).join('')}</div></nav>`;
   if (S.tab === 'quote' && keepRail !== undefined){ const r = document.querySelector('.rail'); if (r) r.scrollLeft = keepRail; }
@@ -775,7 +853,7 @@ function searchResults(){
   return `<div class="card tight" style="margin-top:8px">${hits.length ? hits.map(b => `<button class="list-item" data-act="booking:${b.id}"><span class="badge">${esc(roomName(b.roomId))}</span><span class="grow"><span class="t">${esc(b.guest) || '이름 없음'} ${b.phone ? `<span class="s">${esc(b.phone)}</span>` : ''}</span><span class="s">${platName(b.platform)} · ${mdw(b.checkin)} → ${mdw(b.checkout)}</span></span><span class="chev">›</span></button>`).join('') : '<div class="empty">찾는 예약이 없어요</div>'}</div>`;
 }
 /* 달력 점 끌기: 가운데 점 = 예약 옮기기, 마지막 날 점 = 기간 늘리기·줄이기 */
-const DRAG = { on: null, justDragged: false };
+const DRAG = { on: null, justDragged: false, saving: false };
 document.addEventListener('pointerdown', e => {
   const dot = e.target.closest('.dot[data-bid]'); if (!dot || !S.admin) return;
   const b = S.bookings.find(x => x.id === dot.dataset.bid); if (!b) return;
@@ -800,12 +878,22 @@ document.addEventListener('pointerup', async e => {
   if (!d.k || co <= ci){ render(); return; }
   const clash = S.bookings.find(x => x.id !== d.b.id && x.roomId === d.b.roomId && x.checkin < co && x.checkout > ci);
   if (clash){ render(); toast(`겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})`); return; }
-  const keep = { ...d.b }; delete keep.id;
-  try { await S.db.collection('bookings').doc(d.b.id).set({ ...keep, checkin: ci, checkout: co, updatedAt: Date.now() });
-    logChange(`${roomName(d.b.roomId)} ${d.b.guest || ''} 예약을 ${md(ci)}~${md(co)}로 ${d.mode === 'move' ? '옮김' : '기간 변경'}`);
-    toast(`${md(ci)}~${md(co)}로 바꿨어요`); }
-  catch { render(); toast('바꾸지 못했어요. 다시 해 주세요'); }
+  await commitDragMove(d, ci, co);
 });
+/* 2일차 ⑤: 드래그 이동 — 쓰기 직전 checkOverlapFresh로 최신 재확인 후 저장 */
+async function commitDragMove(d, ci, co){
+  if (DRAG.saving) return;
+  DRAG.saving = true;
+  try {
+    const fresh = await checkOverlapFresh({ roomId: d.b.roomId, checkin: ci, checkout: co }, d.b.id);
+    if (!fresh.ok){ render(); toast(fresh.message); return; }
+    const keep = { ...d.b }; delete keep.id;
+    await S.db.collection('bookings').doc(d.b.id).set({ ...keep, checkin: ci, checkout: co, updatedAt: Date.now() });
+    logChange(`${roomName(d.b.roomId)} ${d.b.guest || ''} 예약을 ${md(ci)}~${md(co)}로 ${d.mode === 'move' ? '옮김' : '기간 변경'}`);
+    toast(`${md(ci)}~${md(co)}로 바꿨어요`);
+  } catch { render(); toast('바꾸지 못했어요. 다시 해 주세요'); }
+  finally { DRAG.saving = false; }
+}
 document.addEventListener('pointercancel', () => { if (DRAG.on){ DRAG.on = null; render(); } });
 
 /* 견적 */
@@ -972,6 +1060,45 @@ function sheet(html, onSubmit){
 }
 const opts = (pairs, v) => pairs.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(v ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
+/* 2일차 ⑤: 저장·드래그·복원 공용 — 쓰기 직전 Supabase 활성 예약을 다시 읽어 겹침 최종 확인 (읽기만) */
+async function checkOverlapFresh(candidate, excludeId){
+  const rec = { roomId: String(candidate?.roomId ?? ''), checkin: candidate?.checkin, checkout: candidate?.checkout };
+  if (!rec.roomId || !L.validDate(rec.checkin) || !L.validDate(rec.checkout) || rec.checkout <= rec.checkin) return { ok: false, reason: 'invalid', message: '날짜와 방을 확인해 주세요' };
+  if (!window.SB || typeof SB.fetchActiveBookingsFresh !== 'function') return { ok: false, reason: 'error', message: '확인 못 했어요. 저장소에 연결되지 않았어요' };
+  let rows;
+  try { rows = await SB.fetchActiveBookingsFresh(); }
+  catch { return { ok: false, reason: 'error', message: '확인 못 했어요. 잠시 후 다시 해 주세요' }; }
+  if (!Array.isArray(rows)) return { ok: false, reason: 'error', message: '확인 못 했어요. 잠시 후 다시 해 주세요' };
+  const others = rows.filter(x => x && x.id !== undefined && x.id !== null && String(x.id) !== String(excludeId ?? ''));
+  const same = others.find(x => String(x.roomId) === rec.roomId && x.checkin === rec.checkin && x.checkout === rec.checkout);
+  if (same) return { ok: false, reason: 'same', clash: same, message: `같은 예약인가요? ${roomName(rec.roomId)}에 같은 날짜 예약이 이미 있어요 (${same.guest || platName(same.platform)} ${md(same.checkin)}~${md(same.checkout)})` };
+  const clash = others.find(x => String(x.roomId) === rec.roomId && x.checkin < rec.checkout && x.checkout > rec.checkin);
+  if (clash) return { ok: false, reason: 'clash', clash, message: `${roomName(rec.roomId)}에 겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})` };
+  return { ok: true };
+}
+/* 저장 처리: 기본 검증 → 최신 예약 재확인(checkOverlapFresh) → 실제 쓰기 */
+async function saveBookingRecord(rec, id, existing, errBox){
+  const others = S.bookings.filter(x => x.id !== id);
+  const same = others.find(x => L.sameSpan(x, rec));
+  if (same){
+    if (errBox) errBox.innerHTML = `같은 예약인가요? 같은 방·같은 날짜 예약이 이미 있어요 (${esc(roomName(same.roomId))} ${esc(same.guest) || platName(same.platform)} ${md(same.checkin)}~${md(same.checkout)}). 이미 등록된 예약 같아요. <button type="button" class="chip" data-open-booking="${esc(same.id)}">기존 예약 열기</button>`;
+    return false; }
+  const clash = others.find(x => L.clashInRoom(x, rec));
+  if (clash) throw new Error(`${roomName(rec.roomId)}에 겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})`);
+  const fresh = await checkOverlapFresh(rec, id);
+  if (!fresh.ok){
+    if (fresh.reason === 'same' && errBox){
+      errBox.innerHTML = `${esc(fresh.message)} <button type="button" class="chip" data-open-booking="${esc(fresh.clash.id)}">기존 예약 열기</button>`;
+      return false; }
+    throw new Error(fresh.message);
+  }
+  if (id){ const keep = { ...existing }; delete keep.id; await S.db.collection('bookings').doc(id).set({ ...keep, ...rec, updatedAt: Date.now() });
+    logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 수정`); }
+  else { await S.db.collection('bookings').add({ ...rec, createdAt: Date.now(), createdBy: S.uid });
+    logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 등록 (${platName(rec.platform)})`); }
+  return `${roomName(rec.roomId)} ${md(rec.checkin)}~${md(rec.checkout)} · ${L.diff(rec.checkin, rec.checkout)}박 저장됐어요`;
+}
+
 function editBooking(id, preset = {}){
   const b = id ? S.bookings.find(x => x.id === id) : { roomId: '', platform: '', checkin: todayStr(), checkout: L.add(todayStr(), 6), ...preset };
   if (!b) return;
@@ -1003,18 +1130,7 @@ function editBooking(id, preset = {}){
     if (!rec.platform || !PLATS.some(p => p.id === rec.platform)) throw new Error('플랫폼을 선택하세요');
     if (!L.validDate(rec.checkin) || !L.validDate(rec.checkout)) throw new Error('없는 날짜예요. 달력에 있는 날짜를 골라 주세요');
     if (rec.checkout <= rec.checkin) throw new Error('체크아웃은 체크인보다 뒤여야 해요');
-    const others = S.bookings.filter(x => x.id !== id);
-    const same = others.find(x => L.sameSpan(x, rec));
-    if (same){
-      errBox.innerHTML = `같은 방·같은 날짜 예약이 이미 있어요 (${esc(roomName(same.roomId))} ${esc(same.guest) || platName(same.platform)} ${md(same.checkin)}~${md(same.checkout)}). 이미 등록된 예약 같아요. <button type="button" class="chip" data-open-booking="${esc(same.id)}">기존 예약 열기</button>`;
-      return false; }
-    const clash = others.find(x => L.clashInRoom(x, rec));
-    if (clash) throw new Error(`${roomName(rec.roomId)}에 겹치는 예약이 있어요 (${platName(clash.platform)} ${md(clash.checkin)}~${md(clash.checkout)})`);
-    if (id){ const keep = { ...b }; delete keep.id; await S.db.collection('bookings').doc(id).set({ ...keep, ...rec, updatedAt: Date.now() });
-      logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 수정`); }
-    else { await S.db.collection('bookings').add({ ...rec, createdAt: Date.now(), createdBy: S.uid });
-      logChange(`${roomName(rec.roomId)} ${rec.guest} ${md(rec.checkin)}~${md(rec.checkout)} 예약 등록 (${platName(rec.platform)})`); }
-    return `${roomName(rec.roomId)} ${md(rec.checkin)}~${md(rec.checkout)} · ${L.diff(rec.checkin, rec.checkout)}박 저장됐어요`;
+    return saveBookingRecord(rec, id, b, errBox);
   });
   const hint = () => {
     const r = roomById(form.roomId.value), ci = form.checkin.value, co = form.checkout.value;
@@ -1108,14 +1224,21 @@ function editCleanMemo(id){
     <div class="btns"><button class="btn sec" type="button" data-close>닫기</button><button class="btn" value="save">저장</button></div>`,
   async f => { await S.db.collection('cleanings').doc(id).update({ memo: String(f.get('memo')).trim().slice(0, 1000) }); return '메모를 남겼어요'; });
 }
-async function restoreBooking(id){
+async function restoreBooking(id, btn){
   const t = S.trash.find(x => x.id === id); if (!t || !t.booking) return;
   const b = t.booking;
   const clash = S.bookings.find(x => x.roomId === b.roomId && x.checkin < b.checkout && x.checkout > b.checkin);
   if (clash){ toast(`그 날짜에 다른 예약이 있어서 되살릴 수 없어요 (${md(clash.checkin)}~${md(clash.checkout)})`); return; }
-  try { await S.db.collection('bookings').doc(id).set(b); await S.db.collection('trash').doc(id).delete();
-    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); renderNow(); toast('예약을 되살렸어요'); }
+  if (btn) btn.disabled = true;
+  try {
+    /* 2일차 ⑤: 복원도 쓰기 직전 checkOverlapFresh로 최신 재확인 (실패 시 보류) */
+    const fresh = await checkOverlapFresh(b, id);
+    if (!fresh.ok){ toast(fresh.message); return; }
+    await S.db.collection('bookings').doc(id).set(b); await S.db.collection('trash').doc(id).delete();
+    logChange(`${roomName(b.roomId)} ${b.guest || ''} 예약 되살림`); document.querySelector('.sheet-bg')?.remove(); renderNow(); toast('예약을 되살렸어요');
+  }
   catch { toast('되살리지 못했어요. 다시 눌러 주세요'); }
+  finally { if (btn) btn.disabled = false; }
 }
 let DL;
 async function exportCsv(){
@@ -1298,7 +1421,7 @@ async function copy(text, msg = '복사했어요'){
 document.addEventListener('click', async e => {
   if (DRAG.justDragged){ e.preventDefault(); return; }
   const go = e.target.closest('[data-go]');
-  if (go){ S.tab = go.dataset.go; store.set('tab', S.tab); render(); window.scrollTo(0, 0); return; }
+  if (go){ S.tab = go.dataset.go; store.set('tab', S.tab); render(); window.scrollTo(0, 0); checkVersionFresh(); return; }
   const day = e.target.closest('[data-day]');
   if (day){ S.selDay = day.dataset.day; render(); return; }
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -1306,7 +1429,9 @@ document.addEventListener('click', async e => {
   const q = S.q, n = L.diff(q.ci, q.co);
   switch (act){
     case 'settings': return openSettings();
-    case 'go': S.tab = a; store.set('tab', a); render(); window.scrollTo(0, 0); return;
+    case 'go': S.tab = a; store.set('tab', a); render(); window.scrollTo(0, 0); checkVersionFresh(); return;
+    case 'overlaps': return overlapSheet();
+    case 'reload': location.reload(); return;
     case 'booking': return editBooking(a === 'new' ? null : a);
     case 'notes': return pickNote(a, b || '');
     case 'paste': return pasteBooking();
@@ -1327,7 +1452,7 @@ document.addEventListener('click', async e => {
     case 'pickclean': S.cleanSel = a; render(); window.scrollTo(0, 0); return;
     case 'cleanmemo': return editCleanMemo(a);
     case 'csv': return exportCsv();
-    case 'restore': return restoreBooking(a);
+    case 'restore': return restoreBooking(a, el);
     case 'step': {
       const c = S.cleanings.find(x => x.id === a); if (!c) return;
       const i = Number(b); let steps = Array.isArray(c.steps) ? [...c.steps] : [];
@@ -1369,6 +1494,10 @@ const _r = render; let rT; render = function(){ clearTimeout(rT); rT = setTimeou
 function renderNow(){ clearTimeout(rT); _r(); setPager(); }
 document.addEventListener('toggle', e => { if (e.target && e.target.matches && e.target.matches('details[data-block-details]')) S.blockOpen = e.target.open; }, true);
 function setPager(){ const p = document.querySelectorAll('.pager button'); p.forEach((b, k) => b.setAttribute('aria-current', String(k === 0))); const r = document.querySelector('.rail'); if (r) r.dispatchEvent(new Event('scroll')); }
+/* 2일차 ⑥: 로드 후 1회 + 화면 복귀(focus/visibilitychange) 시 자동 확인 (5분 쿨다운은 checkVersionFresh 안) */
+checkVersionFresh();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersionFresh(); });
+if (window.addEventListener) window.addEventListener('focus', () => checkVersionFresh());
 boot();
 </script>
 </body></html>
