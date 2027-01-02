@@ -143,6 +143,19 @@ nav.tabs button[aria-current="page"]{color:var(--ink)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:3px}
 .monthbar{display:flex;align-items:center;gap:6px}
+.bd-card{padding:10px 8px;gap:8px}
+.bd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.bd-h{font-size:12px;font-weight:700;text-align:center;padding:6px 0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--sub)}
+.bd-h.sun,.bd-c.sun .bd-n{color:var(--bad)}
+.bd-h.sat,.bd-c.sat .bd-n{color:var(--accent)}
+.bd-c{min-height:76px;min-width:0;padding:3px 2px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.bd-c.empty{background:var(--bg)}
+.bd-n{font-size:12px;font-weight:600;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%}
+.bd-c.today .bd-n{background:var(--accent);color:var(--card)!important}
+.bd-e{display:block;width:100%;border:0;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;cursor:pointer}
+.bd-e.in{background:var(--good-soft);color:var(--good);box-shadow:inset 3px 0 0 var(--pc,var(--good))}
+.bd-e.out{background:var(--warn-soft);color:var(--warn)}
+.bd-e.rent{background:var(--bg);color:var(--sub);font-weight:600;cursor:default}
 .monthbar button{border:0;background:var(--card);border-radius:10px;width:36px;height:36px;font-size:18px;color:var(--sub)}
 
 /* 시트 */
@@ -542,7 +555,7 @@ const PLATS = [
   { id:'jaritalk', name:'자리톡' }, { id:'direct', name:'직거래' },
 ];
 const platName = id => (PLATS.find(p => p.id === id) || {}).name || '기타';
-const APP_VERSION = 'v2026.12.28-d4';
+const APP_VERSION = 'v2027.01.02-board';
 const pct1 = x => ((Number(x) || 0) * 100).toFixed(1);
 const BLOCK_PLATS = ['33m2', 'liveanywhere', 'zigbang', 'jaritalk'];   // 예약이 온 플랫폼을 뺀 나머지 4곳에 막아야 함 (직거래 제외)
 const pc = id => PLATS.some(p => p.id === id) ? `var(--p-${id})` : 'var(--p-direct)';
@@ -1102,7 +1115,11 @@ function blockChecklistCard(){
   </details>`;
 }
 function vCal(){
-  const modeBar = `<div class="seg" role="tablist" style="display:flex;gap:6px;margin:4px 0 10px"><button class="chip" data-act="calmode:month" aria-pressed="${S.calMode === 'month'}">월 달력</button><button class="chip" data-act="calmode:week" aria-pressed="${S.calMode !== 'month'}">주간</button></div>`;
+  const modeBar = `<div class="seg" role="tablist" style="display:flex;gap:6px;margin:4px 0 10px"><button class="chip" data-act="calmode:month" aria-pressed="${S.calMode === 'month'}">월 달력</button><button class="chip" data-act="calmode:board" aria-pressed="${S.calMode === 'board'}">전체 달력</button><button class="chip" data-act="calmode:week" aria-pressed="${S.calMode === 'week'}">주간</button></div>`;
+  if (S.calMode === 'board'){
+    const [y, m] = [S.calYm.slice(0,4), +S.calYm.slice(5,7)];
+    return `${header(`${y}년 ${m}월`)}${modeBar}${vBoard()}`;
+  }
   if (S.calMode === 'month'){
     const [y, m] = [S.calYm.slice(0,4), +S.calYm.slice(5,7)];
     return `${header(`${y}년 ${m}월`)}
@@ -1111,6 +1128,44 @@ function vCal(){
     <button class="btn sec" data-act="booking:new">＋ 예약 직접 등록</button>`;
   }
   return vWeek(modeBar);
+}
+/* 전체 달력: 냉장고 화이트보드처럼 한 달을 칸으로 — 입실·퇴실·월세 내는 날 + 이번 달 손님 목록 */
+function rentDays(){
+  return (S.fixed || []).filter(f => Number(f.day) >= 1 && Number(f.day) <= 31).map(f => {
+    const room = (String(f.label || '').match(/(\d+)\s*호/) || [])[1];
+    return { day: Number(f.day), label: room ? `${room}호 월세` : String(f.label || '').replace(/\(.*?\)/g, '').trim(), amount: Number(f.amount) || 0, full: f.label };
+  });
+}
+function vBoard(){
+  const ym = S.calYm, [m1, m2] = L.monthRange(ym), t = todayStr();
+  const lastDay = L.diff(m1, m2), startW = L.dow(m1);
+  const rents = rentDays();
+  const cells = [];
+  for (let i = 0; i < startW; i++) cells.push('<div class="bd-c empty"></div>');
+  for (let i = 0; i < lastDay; i++){
+    const d = L.add(m1, i), w = L.dow(d), dn = i + 1, ev = [];
+    for (const b of S.bookings){
+      if (b.checkout === d) ev.push({ o: 0, h: `<button class="bd-e out" data-act="booking:${b.id}" title="${esc(b.guest)} ${platName(b.platform)}">${esc(roomName(b.roomId))} 퇴실</button>` });
+      if (b.checkin === d) ev.push({ o: 1, h: `<button class="bd-e in" data-act="booking:${b.id}" style="--pc:${pc(b.platform)}" title="${esc(b.guest)} ${platName(b.platform)} ${md(b.checkin)}~${md(b.checkout)}">${esc(roomName(b.roomId))} 입실</button>` });
+    }
+    for (const r of rents) if (r.day === dn || (r.day > lastDay && dn === lastDay)) ev.push({ o: 2, h: `<span class="bd-e rent" title="${esc(r.full)} ${won(r.amount)}">${esc(r.label)}</span>` });
+    ev.sort((a, b) => a.o - b.o);
+    cells.push(`<div class="bd-c ${w === 0 ? 'sun' : w === 6 ? 'sat' : ''} ${d === t ? 'today' : ''}" data-day="${d}"><b class="bd-n">${dn}</b>${ev.map(x => x.h).join('')}</div>`);
+  }
+  while (cells.length % 7) cells.push('<div class="bd-c empty"></div>');
+  const guests = S.bookings.filter(b => b.checkin < m2 && b.checkout > m1)
+    .sort((a, b) => String(a.checkin).localeCompare(String(b.checkin)))
+    .map(b => `<button class="list-item" data-act="booking:${b.id}" style="text-align:left"><span class="grow"><span class="t"><span style="color:${pc(b.platform)}">●</span> ${esc(roomName(b.roomId))} · ${esc(b.guest) || '이름 없음'}</span><span class="s">${platName(b.platform)} · ${md(b.checkin)} ~ ${md(b.checkout)} (${L.diff(b.checkin, b.checkout)}박)${b.memo ? ' · ' + esc(String(b.memo).slice(0, 30)) : ''}</span></span></button>`).join('');
+  const rentList = rents.sort((a, b) => a.day - b.day).map(r => `<div class="list-item"><span class="grow"><span class="t">${esc(r.label)}</span><span class="s">매달 ${r.day}일</span></span><b class="num">${won(r.amount)}</b></div>`).join('');
+  return `<div class="weekbar"><h1 style="margin:0;font-size:22px">${+ym.slice(0,4)}년 ${+ym.slice(5)}월</h1>
+      <span class="monthbar"><button data-act="calym:-1" aria-label="지난달">‹</button><button data-act="calym:0" style="width:auto;padding:0 12px;font-size:14px;font-weight:600;color:var(--accent)">이번 달</button><button data-act="calym:1" aria-label="다음 달">›</button></span></div>
+    <div class="card bd-card">
+      <div class="bd">${[...DOW].map((x, i) => `<div class="bd-h ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${x}</div>`).join('')}${cells.join('')}</div>
+      <div class="legend"><span style="color:var(--good)">● 입실</span><span style="color:var(--warn)">● 퇴실</span><span style="color:var(--sub)">● 월세</span></div>
+      <span class="s">칸 안의 입실·퇴실을 누르면 예약을 열어요</span>
+    </div>
+    <div class="card"><h2>${+ym.slice(5)}월 손님</h2>${guests || '<div class="empty">이번 달 예약이 없어요</div>'}</div>
+    <div class="card"><h2>월세 내는 날</h2>${rentList || '<div class="empty">설정 › 고정비에 \'내는 날\'을 넣으면 여기와 달력에 보여요</div>'}</div>`;
 }
 function vWeek(modeBar){
   const t = todayStr(), days = Array.from({ length: 7 }, (_, i) => L.add(S.weekStart, i));
@@ -1815,7 +1870,8 @@ function openSettings(){
     }
     const feesNew = Object.fromEntries(PLATS.map(p => [p.id, Number(fd.get(`fee:${p.id}`)) || 0]));
     const ps = [...form.querySelectorAll('#partner-list .prow')].map(el => ({ name: el.querySelector('[data-k=name]').value.trim(), share: Number(el.querySelector('[data-k=share]').value) || 0 })).filter(p => p.name);
-    const fx = [...form.querySelectorAll('#fixed-list .frow')].map((el, i) => ({ id: el.dataset.id || `f${i}${Date.now().toString(36)}`, label: el.querySelector('[data-k=label]').value.trim(), amount: toInt(el.querySelector('[data-k=amount]').value) || 0 })).filter(x => x.label);
+    const fx = [...form.querySelectorAll('#fixed-list .frow')].map((el, i) => ({ id: el.dataset.id || `f${i}${Date.now().toString(36)}`, label: el.querySelector('[data-k=label]').value.trim(), amount: toInt(el.querySelector('[data-k=amount]').value) || 0,
+      ...((d => d >= 1 && d <= 31 ? { day: d } : {})(toInt(el.querySelector('[data-k=day]')?.value))) })).filter(x => x.label);
     const seasons = [...form.querySelectorAll('#season-list .srow')].map(el => ({ label: el.querySelector('[data-k=label]').value.trim(), from: el.querySelector('[data-k=from]').value, to: el.querySelector('[data-k=to]').value, pct: Number(el.querySelector('[data-k=pct]').value) || 0 }))
       .filter(x => x.from && x.to && x.pct);
     if (seasons.some(x => x.to < x.from)) throw new Error('기간 요금의 끝 날짜가 시작 날짜보다 앞이에요');
@@ -1838,9 +1894,10 @@ function openSettings(){
   });
   form.querySelectorAll('[data-note]').forEach(el => el.addEventListener('click', () => { form.closest('.sheet-bg').remove(); editNote(el.dataset.note); }));
 }
-const fixedRow = x => `<div class="frow g3" data-id="${esc(x.id || '')}" style="grid-template-columns:1fr 1fr auto;align-items:end">
+const fixedRow = x => `<div class="frow g3" data-id="${esc(x.id || '')}" style="grid-template-columns:1fr 1fr 64px auto;align-items:end">
   <div class="field"><label>항목</label><input data-k="label" value="${esc(x.label || '')}" placeholder="예: 월세 5실"></div>
   <div class="field"><label>금액 (원)</label><input data-k="amount" inputmode="numeric" value="${esc(x.amount ?? '')}"></div>
+  <div class="field"><label>내는 날</label><input data-k="day" inputmode="numeric" value="${esc(x.day ?? '')}" placeholder="일"></div>
   <button type="button" class="chip" data-del style="margin-bottom:6px" aria-label="지우기">✕</button></div>`;
 const seasonRow = x => `<div class="srow" style="display:grid;grid-template-columns:1fr 1fr 64px auto;gap:6px;align-items:end">
   <div class="field" style="grid-column:1/-1"><label>이름</label><input data-k="label" value="${esc(x.label || '')}" placeholder="예: 연말 성수기"></div>
